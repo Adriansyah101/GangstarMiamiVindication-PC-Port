@@ -49,7 +49,7 @@ void gmv_objc_init(const macho *m)
     g_ready = 1;
     const macho_sect *mod = macho_sect_named(m, "__OBJC", "__module_info");
     if (!mod) {
-        gmv_log("[objc] no __OBJC,__module_info -- runtime has no classes\n");
+        gmv_log("[objc] no __OBJC,__module_info: runtime has no classes\n");
         return;
     }
     for (uint32_t a = mod->addr; a + 16 <= mod->addr + mod->size; a += 16) {
@@ -406,7 +406,7 @@ static int objc_exc_match(void *cls, void *exc) { (void)cls; (void)exc; return 0
 static void objc_exc_throw(void *exc)
 {
     (void)exc;
-    gmv_log("\n[objc] objc_exception_throw -- unhandled ObjC exception, stopping\n");
+    gmv_log("\n[objc] objc_exception_throw: unhandled ObjC exception, stopping\n");
     gmv_fatal(8, "The game stopped on an Objective-C error (an exception nothing caught).");
 }
 

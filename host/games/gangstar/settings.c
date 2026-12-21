@@ -195,7 +195,7 @@ static const gmv_setting settings[] = {
 };
 
 static const char *const header =
-    "; GangstarMV.ini -- settings for " PORT_ "\r\n"
+    "; GangstarMV.ini: settings for " PORT_ "\r\n"
     ";\r\n"
     "; Read once at startup from the savegame folder next to the " EXE_ ". If it is missing it is created with the\r\n"
     "; defaults below, so deleting it restores every default. A blank value, or a setting missing from the\r\n"

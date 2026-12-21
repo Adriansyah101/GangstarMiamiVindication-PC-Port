@@ -14,7 +14,7 @@
 
 static void shim_fatal(const char *why)
 {
-    gmv_log("\n[shim] %s -- stopping\n", why);
+    gmv_log("\n[shim] %s: stopping\n", why);
     gmv_fatal(4, "The game stopped on an internal error (%s).", why);
 }
 

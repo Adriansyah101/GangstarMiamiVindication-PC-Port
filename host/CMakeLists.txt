@@ -140,7 +140,7 @@ if(WIN32)
         -Wl,--image-base,0x10000 -Wl,--disable-dynamicbase -Wl,--disable-reloc-section
         -Wl,--large-address-aware -Wl,--nxcompat)
     target_link_libraries(host PRIVATE "${sdl}/lib/libSDL3.dll.a" opengl32 gdi32 winmm
-                                       mfplat mfreadwrite mfuuid ole32)
+                                       mfplat mfreadwrite mfuuid ole32 winhttp)
     if(icon)
         enable_language(RC)
         target_sources(host PRIVATE "${here}/${gdir}/app.rc")
@@ -159,6 +159,25 @@ else()
         target_compile_definitions(host PRIVATE "GMV_ICON_FILE=\"${icon}\"")
         set_source_files_properties("${here}/shims/gl/gl_context.c" PROPERTIES OBJECT_DEPENDS "${icon}")
     endif()
+endif()
+
+set(art_src "${here}/../art/art.webp")
+if(GMV_GAME STREQUAL "gangstar" AND EXISTS "${art_src}")
+    set(pil 1)
+    find_package(Python3 COMPONENTS Interpreter QUIET)
+    if(Python3_FOUND)
+        execute_process(COMMAND "${Python3_EXECUTABLE}" -c "import PIL" RESULT_VARIABLE pil OUTPUT_QUIET ERROR_QUIET)
+    endif()
+    if(NOT pil EQUAL 0)
+        message(FATAL_ERROR "art/art.webp is present but Python 3 with Pillow is not: install Pillow "
+                            "(pip install pillow), or move art/art.webp away to build with the plain backdrop")
+    endif()
+    set(art "${CMAKE_CURRENT_BINARY_DIR}/cover_art.bin")
+    add_custom_command(OUTPUT "${art}"
+        COMMAND "${Python3_EXECUTABLE}" "${here}/../tools/embed_art.py" "${art_src}" "${art}"
+        DEPENDS "${art_src}" "${here}/../tools/embed_art.py" VERBATIM)
+    set_source_files_properties("${here}/${gdir}/render/cover_art.S" PROPERTIES
+        COMPILE_DEFINITIONS "GMV_ART_FILE=\"${art}\"" OBJECT_DEPENDS "${art}")
 endif()
 
 if(GMV_GAME STREQUAL "gangstar" AND NOT GMV_BUILD STREQUAL "plain")

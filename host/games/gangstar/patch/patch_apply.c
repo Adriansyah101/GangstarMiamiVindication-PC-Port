@@ -6,6 +6,7 @@
 #include "shims.h"
 #include "gangstar.h"
 #include "patch.h"
+#include "update.h"
 
 void mac_features_in(void)
 {
@@ -138,4 +139,5 @@ void gmv_apply_gamepatch(void)
     apply_mission_replay();
     apply_uc_crusher();
     apply_radio_songs();
+    gmv_update_start();
 }

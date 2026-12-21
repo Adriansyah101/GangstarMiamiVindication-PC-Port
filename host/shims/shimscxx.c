@@ -57,7 +57,7 @@ static void shim_cxa_guard_abort(void *guard)
 
 static void shim_cxx_fatal(const char *what)
 {
-    gmv_log("\n[shim] C++ runtime: %s -- stopping\n", what);
+    gmv_log("\n[shim] C++ runtime: %s, stopping\n", what);
     gmv_fatal(5, "The game stopped on a C++ runtime error (%s).", what);
 }
 

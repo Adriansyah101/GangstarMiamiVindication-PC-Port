@@ -51,15 +51,22 @@ static int joy_style(SDL_JoystickID id)
     }
 }
 
-static int joy_used(const joy *j)
+static int joy_pressed(const joy *j)
 {
     for (int i = 0; i < j->nbuttons; i++)
         if (j->button[i])
             return 1;
+    return j->hat != 0;
+}
+
+static int joy_used(const joy *j)
+{
+    if (joy_pressed(j))
+        return 1;
     for (int i = 0; i < j->naxes; i++)
         if (j->axis[i] > 8000 || j->axis[i] < -8000)
             return 1;
-    return j->hat != 0;
+    return 0;
 }
 
 #if GMV_DEV
@@ -360,13 +367,14 @@ void gmv_joy_close(void *jp)
 }
 
 static unsigned g_used_tick;
+static int g_mute;
 
 unsigned gmv_joy_last_use(void) { return g_used_tick; }
 
 /* 0x191a0 0x600..0x604 */
 void gmv_joy_update(void)
 {
-    int used = 0, keep = 0;
+    int used = 0, keep = 0, pressed = 0;
     joy_pump();
     for (int i = 0; i < g_njoy; i++) {
         joy *j = &g_joy[i];
@@ -374,6 +382,7 @@ void gmv_joy_update(void)
             continue;
         joy_read(j);
         test_log(j);
+        pressed |= joy_pressed(j);
         if (joy_used(j)) {
             keep |= j->style == g_style;
             if (!used)
@@ -384,6 +393,8 @@ void gmv_joy_update(void)
         g_style = used - 1;
     if (used)
         g_used_tick = gmv_input_tick() | 1;
+    if (g_mute == 2 && !pressed)
+        g_mute = 0;
 }
 
 int gmv_joy_style(void) { return g_style < 0 ? 0 : g_style; }
@@ -435,6 +446,8 @@ int gmv_joy_peek(float *x, float *y, unsigned *buttons, int *hat)
     return g_njoy;
 }
 
+void gmv_joy_mute(int on) { g_mute = on ? 1 : g_mute ? 2 : 0; }
+
 int gmv_joy_num_axes(void *jp) { return jp ? ((joy *)jp)->naxes : 0; }
 int gmv_joy_num_buttons(void *jp) { return jp ? ((joy *)jp)->nbuttons : 0; }
 int gmv_joy_num_hats(void *jp) { return jp ? ((joy *)jp)->nhats : 0; }
@@ -443,19 +456,19 @@ int gmv_joy_num_hats(void *jp) { return jp ? ((joy *)jp)->nhats : 0; }
 int gmv_joy_axis(void *jp, int i)
 {
     const joy *j = jp;
-    return j && i >= 0 && i < j->naxes ? j->axis[i] : 0;
+    return j && !g_mute && i >= 0 && i < j->naxes ? j->axis[i] : 0;
 }
 
 /* 0x1e */
 int gmv_joy_button(void *jp, int i)
 {
     const joy *j = jp;
-    return j && i >= 0 && i < j->nbuttons ? j->button[i] : 0;
+    return j && !g_mute && i >= 0 && i < j->nbuttons ? j->button[i] : 0;
 }
 
 /* 0x1b/0x1d */
 int gmv_joy_hat(void *jp, int i)
 {
     const joy *j = jp;
-    return j && i >= 0 && i < j->nhats ? j->hat : 0;
+    return j && !g_mute && i >= 0 && i < j->nhats ? j->hat : 0;
 }

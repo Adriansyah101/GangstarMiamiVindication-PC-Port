@@ -77,6 +77,8 @@ void gmv_cutscene_pump(void);
 int   gmv_pad_menu_active(void);
 int   gmv_pointer_up(void);
 int   gmv_padicons_on(void);
+uint8_t *gmv_text_raster(const char *s, int len, float em, int bold, int bw, int bh);
+int gmv_text_width(const char *s, int len, float em, int bold);
 void  gmv_padicons_upload(int level, unsigned fmt, int w, int h, int size, const void *data);
 void  gmv_padicons_deleted(int n, const unsigned *names);
 void  gmv_padicons_sync(void);

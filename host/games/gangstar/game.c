@@ -5,6 +5,7 @@
 #include "log.h"
 #include "shims.h"
 #include "gangstar.h"
+#include "update.h"
 
 void gmv_vbostatic_fault(void);
 void gmv_toggle_full_screen(void);
@@ -112,6 +113,16 @@ int gmv_game_pointer_shown(void)
     return gmv_pointer_up();
 }
 
+int gmv_game_event(const void *sdl_event)
+{
+    return gmv_update_ui_event(sdl_event);
+}
+
+void gmv_game_overlay(int w, int h)
+{
+    gmv_update_ui_draw(w, h);
+}
+
 void gmv_game_tick(void)
 {
     gmv_death_poll();
@@ -123,6 +134,7 @@ void gmv_game_tick(void)
     gmv_test_spawn_car_tick();
     gmv_test_chase_tick();
     esc_release_tick();
+    gmv_update_ui_tick();
 #if GMV_DEV
     gmv_state_trace_present();
 #endif

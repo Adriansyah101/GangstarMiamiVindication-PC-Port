@@ -51,6 +51,11 @@ int gmv_thread_run(void (*fn)(void), int wait);
 void gmv_sleep_forever(void) __attribute__((noreturn));
 void gmv_exit(int code) __attribute__((noreturn));
 
+enum { GMV_HTTP_OK = 0, GMV_HTTP_FAILED = -1, GMV_HTTP_CANCELLED = -2, GMV_HTTP_NO_CLIENT = -3 };
+int gmv_http_get(const char *url, const char *accept, const char *path, int timeout_ms, volatile long *got,
+                 volatile int *cancel);
+int gmv_spawn(const char *exe);
+
 void gmv_alert(const char *text, int on_top);
 void gmv_release_cursor(void);
 

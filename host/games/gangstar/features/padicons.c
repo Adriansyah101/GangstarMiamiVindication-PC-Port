@@ -5,12 +5,10 @@
 #include <string.h>
 #include "compat.h"
 
-#ifndef PADICONS_TEST
 #include <GL/gl.h>
 #include "log.h"
 #include "shims.h"
 #include "gangstar.h"
-#endif
 
 #define AT_W      4096
 #define AT_H      2048
@@ -282,140 +280,13 @@ static void fill_shape2(canvas *cv, const shape *s, rgb col, rgb col2, float y0,
 
 static void fill_shape(canvas *cv, const shape *s, rgb col) { fill_shape2(cv, s, col, col, 0, 0); }
 
-#ifdef _WIN32
-static uint8_t *render_text(const char *s, int len, float em, int bw, int bh)
-{
-    BITMAPINFO bi = {{sizeof(BITMAPINFOHEADER), bw, -bh, 1, 32, BI_RGB, 0, 0, 0, 0, 0}, {{0, 0, 0, 0}}};
-    void *bits = NULL;
-    HDC dc = CreateCompatibleDC(NULL);
-    HBITMAP bm = dc ? CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, NULL, 0) : NULL;
-    uint8_t *cov = bm ? malloc((size_t)bw * bh) : NULL;
-    if (!cov) {
-        if (bm)
-            DeleteObject(bm);
-        if (dc)
-            DeleteDC(dc);
-        return NULL;
-    }
-    HGDIOBJ obm = SelectObject(dc, bm);
-    HFONT f = CreateFontA(-(int)lrintf(em), 0, 0, 0, FW_BOLD, 0, 0, 0, ANSI_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS,
-                          ANTIALIASED_QUALITY, DEFAULT_PITCH | FF_SWISS, "Arial");
-    HGDIOBJ of = SelectObject(dc, f);
-    SetTextColor(dc, RGB(255, 255, 255));
-    SetBkMode(dc, TRANSPARENT);
-    TextOutA(dc, (int)(em / 2), (int)(em / 2), s, len);
-    GdiFlush();
-    const uint8_t *p = bits;
-    for (size_t i = 0; i < (size_t)bw * bh; i++)
-        cov[i] = p[i * 4 + 1];
-    SelectObject(dc, of);
-    DeleteObject(f);
-    SelectObject(dc, obm);
-    DeleteObject(bm);
-    DeleteDC(dc);
-    return cov;
-}
-#else
-#include <dlfcn.h>
-#include <ft2build.h>
-#include FT_FREETYPE_H
-
-static FT_Face g_face;
-
-static FT_Face text_face(void)
-{
-    static int tried;
-    if (tried)
-        return g_face;
-    tried = 1;
-    char path[1024] = "";
-    void *fc = dlopen("libfontconfig.so.1", RTLD_NOW | RTLD_LOCAL);
-    if (fc) {
-        void *(*init)(void) = (void *(*)(void))dlsym(fc, "FcInitLoadConfigAndFonts");
-        void *(*parse)(const char *) = (void *(*)(const char *))dlsym(fc, "FcNameParse");
-        int (*subst)(void *, void *, int) = (int (*)(void *, void *, int))dlsym(fc, "FcConfigSubstitute");
-        void (*dflt)(void *) = (void (*)(void *))dlsym(fc, "FcDefaultSubstitute");
-        void *(*match)(void *, void *, int *) = (void *(*)(void *, void *, int *))dlsym(fc, "FcFontMatch");
-        int (*get)(void *, const char *, int, char **) = (int (*)(void *, const char *, int, char **))dlsym(fc, "FcPatternGetString");
-        void (*destroy)(void *) = (void (*)(void *))dlsym(fc, "FcPatternDestroy");
-        void *cfg = init && parse && subst && dflt && match && get && destroy ? init() : NULL;
-        void *pat = cfg ? parse("Arial:bold") : NULL;
-        if (pat) {
-            int res;
-            char *file = NULL;
-            subst(cfg, pat, 0);
-            dflt(pat);
-            void *m = match(cfg, pat, &res);
-            if (m && !get(m, "file", 0, &file) && file)
-                snprintf(path, sizeof path, "%s", file);
-            if (m)
-                destroy(m);
-            destroy(pat);
-        }
-    }
-    static const char *const known[] = {
-        "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
-        "/usr/share/fonts/liberation-sans/LiberationSans-Bold.ttf",
-        "/usr/share/fonts/TTF/LiberationSans-Bold.ttf",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-    };
-    for (size_t i = 0; !path[0] && i < sizeof known / sizeof *known; i++)
-        if (!access(known[i], R_OK))
-            snprintf(path, sizeof path, "%s", known[i]);
-    void *ft = dlopen("libfreetype.so.6", RTLD_NOW | RTLD_LOCAL);
-    FT_Error (*ft_init)(FT_Library *) = ft ? (FT_Error (*)(FT_Library *))dlsym(ft, "FT_Init_FreeType") : NULL;
-    FT_Error (*ft_face)(FT_Library, const char *, FT_Long, FT_Face *) =
-        ft ? (FT_Error (*)(FT_Library, const char *, FT_Long, FT_Face *))dlsym(ft, "FT_New_Face") : NULL;
-    FT_Library lib;
-    if (!path[0] || !ft_init || !ft_face || ft_init(&lib) || ft_face(lib, path, 0, &g_face)) {
-        g_face = NULL;
-        gmv_log("[padicons] no %s: the pictures have no letters\n", !ft ? "libfreetype.so.6" : !path[0] ? "bold sans font" : "usable font");
-    } else
-        gmv_log("[padicons] letters in %s\n", path);
-    return g_face;
-}
-
-static uint8_t *render_text(const char *s, int len, float em, int bw, int bh)
-{
-    FT_Face face = text_face();
-    static FT_Error (*size)(FT_Face, FT_UInt, FT_UInt);
-    static FT_Error (*load)(FT_Face, FT_ULong, FT_Int32);
-    if (face && !size) {
-        void *ft = dlopen("libfreetype.so.6", RTLD_NOW | RTLD_LOCAL);
-        size = (FT_Error (*)(FT_Face, FT_UInt, FT_UInt))dlsym(ft, "FT_Set_Pixel_Sizes");
-        load = (FT_Error (*)(FT_Face, FT_ULong, FT_Int32))dlsym(ft, "FT_Load_Char");
-    }
-    if (!face || !size || !load || size(face, 0, (FT_UInt)lrintf(em)))
-        return NULL;
-    uint8_t *cov = calloc((size_t)bw * bh, 1);
-    if (!cov)
-        return NULL;
-    int pen = (int)(em / 2), base = (int)(em / 2) + (int)(face->size->metrics.ascender >> 6);
-    for (int i = 0; i < len; i++) {
-        if (load(face, (unsigned char)s[i], FT_LOAD_RENDER))
-            continue;
-        FT_GlyphSlot g = face->glyph;
-        if (g->bitmap.pixel_mode == FT_PIXEL_MODE_GRAY)
-            for (unsigned y = 0; y < g->bitmap.rows; y++)
-                for (unsigned x = 0; x < g->bitmap.width; x++) {
-                    int tx = pen + g->bitmap_left + (int)x, ty = base - g->bitmap_top + (int)y;
-                    uint8_t v = g->bitmap.buffer[(int)y * g->bitmap.pitch + (int)x];
-                    if (tx >= 0 && ty >= 0 && tx < bw && ty < bh && v > cov[(size_t)ty * bw + tx])
-                        cov[(size_t)ty * bw + tx] = v;
-                }
-        pen += (int)(g->advance.x >> 6);
-    }
-    return cov;
-}
-#endif
-
 static void draw_text(canvas *cv, const char *s, float cx, float cy, float cap, float maxw, rgb col)
 {
     int len = (int)strlen(s);
     float em = cap / 0.716f;
     for (int pass = 0; pass < 2; pass++) {
         int bw = (int)(em * (len + 2)), bh = (int)(em * 2);
-        uint8_t *p = render_text(s, len, em, bw, bh);
+        uint8_t *p = gmv_text_raster(s, len, em, 1, bw, bh);
         if (!p)
             return;
         int x0 = bw, y0 = bh, x1 = -1, y1 = -1;
@@ -641,8 +512,6 @@ static uint32_t atlas_hash(const uint8_t *d, size_t n)
     return h;
 }
 
-#ifndef PADICONS_TEST
-
 #define MAX_TEX 4
 static struct { GLuint id; unsigned levels; int shown; } g_tex[MAX_TEX];
 static int g_on = -1;
@@ -771,4 +640,3 @@ void gmv_padicons_sync(void)
         gmv_trace("[padicons] texture %u now shows %s gamepad pictures\n", g_tex[i].id, g_style_name[want]);
     }
 }
-#endif

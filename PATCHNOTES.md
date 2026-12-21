@@ -17,6 +17,29 @@ describes every part of the port in more detail.
 [Menus and cutscenes](#menus-and-cutscenes) • [Music and add-ons](#music-and-add-ons) •
 [Display, sound and start-up](#display-sound-and-start-up) • [Log and privacy](#log-and-privacy) • [Builds](#builds)
 
+## V1.0.2
+
+V1.0.2 adds an updater: at each start the port asks GitHub whether a newer release is out, and offers it on the main
+menu with its patch notes.
+
+### New Features
+
+- **Updates from the main menu:** the check runs in the background while the game loads. When a newer release is
+  out, a window over the main menu shows its patch notes, with **UPDATE NOW** and **LATER**. UPDATE NOW downloads the
+  release for your system from GitHub, checks its SHA-256 against the release's `SHA256SUMS.txt`, replaces the port's
+  own files and starts the game again. LATER closes the window until the next start.
+- **What an update changes:** the program, `gmv_patch.bin`, `SDL3.dll` on Windows, the documents and the two folder
+  notes. `GangstarMV.app`, `savegame`, `custom radio` and the add-on files stay as they are. The replaced files wait in
+  `cache/update/old` until the next start; if one cannot be replaced, the old files are put back.
+- **The window** scrolls with the mouse wheel, the arrow keys or the D-pad, and its buttons answer the mouse, Enter or
+  A, and Esc or B. During the download, CANCEL stops it. The update also runs with `ORIGINAL_MAC_EXPERIENCE=1`.
+- **On Linux** the check and the download use `curl`; without it the port says so in the log and offers no update.
+
+### Privacy
+
+- The port connects only to `api.github.com` for the check, and to `github.com` and GitHub's download servers for an
+  update. No telemetry, settings, log or personal data are sent.
+
 ## V1.0.1
 
 V1.0.1 adds two anti-aliasing options and a time-of-day choice, and fixes collision, AI driving, helicopter, traffic,

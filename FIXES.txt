@@ -1,4 +1,4 @@
-GangstarMV PC Port V1.0.1 - what has been fixed and added
+GangstarMV PC Port V1.0.2 - what has been fixed and added
 ================================================================
 
 Every item below is a key in GangstarMV.ini. The fixes are on by default, and setting one to 0
@@ -56,7 +56,7 @@ VTXFIX        Crash within a few steps of moving the player. The game's vertex c
 
 CRASH58_GUARD Crash about 13 minutes into play (null read at 0x58c1ab). A streamed object's
               helper pointer is sometimes empty; the guard turns the certain crash into a logged
-              no-op. Most likely port-side, but the root cause was not proven.
+              no-op.
 
 STOPLOCK_FIX  Car's gas and brake could die for good after a full stop. The game's 200 ms
               "settle" lock is timed with the frame length instead of a clock, so it only
@@ -556,7 +556,32 @@ own bugs goes off, and so does everything that changes timing, physics, input, o
 hear beyond the Mac game.
 
 Left as you set them: FULLSCREEN and the resolution, NO_AUDIO, the audio buffer keys, INTRO_FLIP,
-LOG and SPIKE_MS. The GAMEPATCH tab stays too, holding only this switch.
+LOG and SPIKE_MS. The GAMEPATCH tab stays too, holding only this switch, and so does the update
+check (see UPDATES).
+
+
+UPDATES
+-------
+
+Not a key: the update check is always on, with ORIGINAL_MAC_EXPERIENCE=1 too.
+
+At start-up the port asks GitHub (api.github.com), in the background, for the port's latest release.
+When it is newer than this one, the main menu shows its patch notes in a window with two buttons:
+
+UPDATE NOW     Downloads the release's archive for your system and its SHA256SUMS.txt from
+               github.com, checks the archive's SHA-256 against that list, and takes from it only
+               the port's own files: the program, gmv_patch.bin, SDL3.dll on Windows, the
+               documents and the two folder notes. They replace the old ones, which wait in
+               cache/update/old until the next start, and the game starts again.
+               GangstarMV.app, savegame, custom radio and the add-on files are left as they are.
+               A file that cannot be replaced puts the old files back, and the window says why.
+               During the download the button beside it is CANCEL.
+LATER          Closes the window until the next start.
+
+The window scrolls with the mouse wheel, the arrow keys, Page Up/Down or the D-pad; Left/Right,
+Tab or the D-pad pick a button, Enter, Space or A presses it, and Esc or B presses LATER (CANCEL
+during the download). On Linux the check and the download run curl; without curl the log says so
+and no update is offered.
 
 
 THE LOG AND YOUR PRIVACY
@@ -565,7 +590,7 @@ THE LOG AND YOUR PRIVACY
 LOG=1          On by default. cache/GangstarMV.log records the version, your settings, your graphics
                card and driver, your display modes, the names of your game controllers, what a
                feature skipped or failed at, and the details of a crash. It stays on your computer
-               until you choose to send it with a bug report. The port has no network code.
+               until you choose to send it with a bug report. The update check sends neither.
                Your user folder, this folder and the game's folder appear in it as
                %USERPROFILE% ($HOME on Linux), %EXE% and %APP%. A release log does not name
                your songs; a dev build's log is much longer and does.
@@ -582,6 +607,11 @@ SPIKE_MS=0     Off by default. Set to a number of milliseconds (18 or so at 60 f
                took, how much of it was the game's own work and how much the hand-over to the
                screen. For telling where a stutter comes from in a player's build; at most 10
                lines a second. (notes item 38)
+
+NETWORK        The port connects only to api.github.com for the update check, and to github.com
+               and GitHub's download servers for an update. GitHub sees what any download shows:
+               your IP address and the program name GangstarMV-PC-Port. No telemetry, settings,
+               log, save or other personal data are sent.
 
 A release build has no debug mode: the traces, test aids, console and GMV_* environment overrides
 are not compiled in. (notes item 30)

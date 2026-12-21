@@ -284,6 +284,7 @@ foreach ($file in $chosen) {
     $psi.WorkingDirectory = $run
     $psi.UseShellExecute = $false
     $psi.CreateNoWindow = $true
+    $psi.EnvironmentVariables['GMV_DISABLE_UPDATE_CHECK'] = '1'
     foreach ($e in $envs) { $kv = $e -split '=', 2; $psi.EnvironmentVariables[$kv[0]] = $kv[1] }
     $p = [Diagnostics.Process]::Start($psi)
     $logPath = Join-Path $run 'cache\GangstarMV.log'

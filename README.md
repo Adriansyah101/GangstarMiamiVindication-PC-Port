@@ -58,6 +58,11 @@ The main additions, all switchable in the game under **OPTIONS**, then **GAMEPAT
 | Set the clock by the hour in SERVICES; a random time on CONTINUE | `TIME_OF_DAY` `RANDOM_TIME_OF_DAY` | on | off |
 | A radio station for your own music | `CUSTOM_RADIO` | on | off |
 
+**Updates:** at each start the port asks GitHub, in the background, whether a newer release is out. When one is, the
+main menu shows its patch notes with **UPDATE NOW** and **LATER**. UPDATE NOW downloads the release for your system,
+checks its SHA-256 against the release's `SHA256SUMS.txt`, replaces the port's own files and starts the game again.
+This is always on, with `ORIGINAL_MAC_EXPERIENCE` too; [Privacy](#privacy) lists what it connects to.
+
 [**Patch Notes**](PATCHNOTES.md) lists every fix and addition.
 
 ## Disclaimer
@@ -70,8 +75,9 @@ software you need your own legally obtained copy of the Mac `GangstarMV.app`. No
 game is included either.
 
 > [!NOTE]
-> The game's icon is built into the Windows and Linux release programs. This repository holds no art of the game, so
-> a program built from the source has no icon.
+> The game's icon, and a strip of its cover art for the update window, are built into the Windows and Linux release
+> programs. This repository holds no art of the game, so a program built from the source has no icon, and its update
+> window shows a plain pattern instead.
 
 ## System Requirements
 
@@ -79,7 +85,7 @@ game is included either.
 |---|---|---|
 | Processor | x86 (Intel or AMD), 64-bit or 32-bit | 64-bit x86 (Intel or AMD) |
 | System | Windows 10 or 11. Tested on Windows 11; older versions have not been tried | 64-bit x86 with 32-bit support and glibc 2.35 or newer. Tested on Debian 13 (in WSL2) |
-| Libraries | Included (`SDL3.dll`) | 32-bit SDL 3.2 or newer, OpenGL, FreeType and fontconfig; `ffmpeg` for the intro (see below) |
+| Libraries | Included (`SDL3.dll`) | 32-bit SDL 3.2 or newer, OpenGL, FreeType and fontconfig; `ffmpeg` for the intro and `curl` for updates (see below) |
 | Graphics | OpenGL 2.1 with framebuffer objects, for the anti-aliasing and the graphics options. Tested on an NVIDIA RTX 3050 Ti, and on integrated AMD Radeon graphics | the same |
 | Memory | ~230 MB RAM (in the city at 1920x1080 with all options on) | the same |
 | Disk | About 800 MB for the game, 7 MB for the port | About 800 MB for the game, 2 MB for the port |
@@ -106,8 +112,8 @@ emulation, but the port has not been tried there.
 
    | System | File |
    |---|---|
-   | Windows | `GangstarMV-PC-Port-V1.0.1-Windows-x86.zip` |
-   | Linux | `GangstarMV-PC-Port-V1.0.1-Linux-x86.tar.gz` |
+   | Windows | `GangstarMV-PC-Port-V1.0.2-Windows-x86.zip` |
+   | Linux | `GangstarMV-PC-Port-V1.0.2-Linux-x86.tar.gz` |
 
    To check that the download is intact, compare it with `SHA256SUMS.txt` on the same page: on Windows,
    `certutil -hashfile <file> SHA256`; on Linux, `sha256sum -c SHA256SUMS.txt --ignore-missing` in the download
@@ -124,10 +130,11 @@ emulation, but the port has not been tried there.
      ```sh
      sudo dpkg --add-architecture i386
      sudo apt update
-     sudo apt install libsdl3-0:i386 libgl1:i386 libgl1-mesa-dri:i386 libfreetype6:i386 libfontconfig1:i386 ffmpeg
+     sudo apt install libsdl3-0:i386 libgl1:i386 libgl1-mesa-dri:i386 libfreetype6:i386 libfontconfig1:i386 ffmpeg curl
      ```
 
      `ffmpeg` plays the intro movie and the custom radio's m4a, aac and wma songs; without it the intro is skipped.
+     `curl` checks for and downloads updates; without it no update is offered.
      Ubuntu 24.04 and older have no SDL3 package. With NVIDIA's own driver, install its 32-bit libraries too.
 
 The port creates two folders next to the program on the first run: `savegame` holds your save and `GangstarMV.ini`,
@@ -148,12 +155,17 @@ The Crusher add-on (`UC_CRUSHER`, on by default) parks Urban Crime's monster tru
 **ON A LION HUNT** is done. It is not in the download: make `crusher.pak` from your own copy of Urban Crime and put it
 in the `add-on` folder, where `add-on/WHAT GOES HERE.txt` lists the scripts that pack it.
 
+![The Crusher parked on the beach by L.C.'s hotel](docs/crusher.webp)
+
 ### Updating, backing up and uninstalling
 
 - **Your progress** is in the `savegame` folder: `Gangstar2.sav` (the save), `Gangstar2.preferences` (the game's own
   settings) and `GangstarMV.ini` (the port's settings). To back up, copy that folder.
-- **To update,** extract the new version to a new folder, put the game in it as before, and copy the old `savegame`
-  folder into it. Copy your `custom radio` songs and `add-on` files over too, if you have any.
+- **To update,** choose **UPDATE NOW** when the main menu shows a new version's patch notes. It replaces only the
+  program, `gmv_patch.bin`, `SDL3.dll`, the documents and the folder notes; `GangstarMV.app`, `savegame`,
+  `custom radio` and `add-on` stay as they are. To update by hand instead, extract the new version to a new folder,
+  put the game in it as before, and copy the old `savegame` folder into it. Copy your `custom radio` songs and
+  `add-on` files over too, if you have any.
 - **To uninstall,** delete the folder. The port keeps everything in its own folder.
 - **`cache` is safe to delete** at any time. It is made again at the next start.
 - A save from the Mac version itself has not been tried.
@@ -263,7 +275,7 @@ to do. The graphics options weigh on the graphics card. On a slower PC, in this 
 
 1. **Few GPUs tested:** an NVIDIA RTX 3050 Ti on Windows 11, played to the end, and the AMD Radeon graphics built into
    a laptop's processor. Nothing has been run on Intel graphics or on an AMD graphics card.
-   The optional graphics use their own shaders, so those are the most likely to differ.
+   The optional graphics use their own shaders, so a picture problem on other GPUs would show there first.
 2. **`MSAA=8` on integrated graphics:** with every graphics option on, the built-in AMD graphics sometimes took about
    5 s for one frame. Windows then reset the GPU and the game stopped. Every such stop had `AMBIENT_OCCLUSION` on.
    Keep `MSAA` at 4 there (the default, auto, picks 4): that ran clean.
@@ -286,7 +298,11 @@ After a crash there is also `cache/GangstarMV.dmp`. Attach it only if you are ha
 
 ## Privacy
 
-The port has no network code and sends nothing anywhere: it links no network library.
+The port's only connection is the update check. At each start it asks `api.github.com` for this repository's latest
+release. When you choose **UPDATE NOW**, it downloads that release's archive and `SHA256SUMS.txt` from `github.com`,
+which hands the files over from GitHub's download servers. GitHub sees what any download shows: your IP address and
+the program name `GangstarMV-PC-Port`. No telemetry, settings, log, save or other personal data are sent. Windows
+uses the system's WinHTTP for it, and Linux runs `curl`.
 
 `cache/GangstarMV.log` stays on your computer until you choose to send it. It records your settings, graphics card
 and driver, display modes and controller names. Your user folder, the program's folder and the game's folder appear

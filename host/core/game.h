@@ -36,6 +36,8 @@ void gmv_game_alt_enter(void);
 void gmv_game_full_screen_tick(void);
 int gmv_game_pad_pointer(void);
 int gmv_game_pointer_shown(void);
+int gmv_game_event(const void *sdl_event);
+void gmv_game_overlay(int w, int h);
 
 void gmv_game_tick(void);
 void gmv_game_between_frames(void);

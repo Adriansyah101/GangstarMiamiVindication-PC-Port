@@ -1,0 +1,25 @@
+# GMV_UPDATE_PREVIEW=1: the patch notes card over the main menu, from the local PATCHNOTES.md, and the simulated update after Enter, without a connection
+dev
+ini FULLSCREEN=0
+ini SCREEN_WIDTH=1280
+ini SCREEN_HEIGHT=720
+ini NO_INTRO=1
+env GMV_UPDATE_PREVIEW=1
+env GMV_TEST_CLICK=1500
+waitlog ^\[input\] TEST click up 150
+waitlog ^\[update\] patch notes for V\d+\.\d+\.\d+ shown 30
+wait 2
+shot notes full
+key ENTER
+wait 1.5
+shot downloading full
+wait 2.5
+shot verifying full
+wait 1.5
+shot extracting full
+wait 1.5
+shot restarting full
+wait 2
+shot done full
+expectlog ^\[update\] no release check in a test run
+nolog ^\[update\] asking GitHub

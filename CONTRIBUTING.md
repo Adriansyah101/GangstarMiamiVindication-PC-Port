@@ -13,7 +13,7 @@ Thank you for helping. Testing on hardware that has not been tried is as useful 
   - an enhancement gets its own key, is on in a new `GangstarMV.ini`, and is off under `ORIGINAL_MAC_EXPERIENCE`.
     A key left blank or missing keeps the Mac's behaviour.
 - **Native UI only.** Settings go on the game's own GAMEPATCH tab, not in an overlay.
-- **No network code.** The port sends nothing anywhere.
+- **No network code beyond the update check** (`features/update.c`). It sends no telemetry or personal data.
 
 ## Where code goes
 

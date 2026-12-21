@@ -265,7 +265,7 @@ static int shim_NSApplicationMain(int argc, char **argv)
         msg(delegate, "update", NULL);
         Sleep(16);
     }
-    gmv_trace("[appkit] ran 300 frames without a missing symbol -- the game is updating\n");
+    gmv_trace("[appkit] ran 300 frames without a missing symbol: the game is updating\n");
     return 0;
 }
 

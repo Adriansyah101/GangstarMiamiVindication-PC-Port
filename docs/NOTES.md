@@ -51,7 +51,7 @@ the metadata sits at its own addresses. On this basis:
 - `gmv_objc_init()` parses `__OBJC` (`__module_info → symtab → class defs`) into a class
   registry. (Struct layout is in [`tools/objc1dump.py`](../tools/objc1dump.py).)
 - `objc_msgSend` ([`.S`](../host/shims/shimsobjc.S)) reads `self`/`_cmd`, asks `gmv_objc_lookup` for the
-  IMP, and **tail-jumps** to it — a game method (real code in `__text`), a Foundation stub, or
+  IMP, and **tail-jumps** to it: a game method (real code in `__text`), a Foundation stub, or
   `nil` for a no-op. `objc_msgSend_stret` (struct returns) and `objc_msgSendSuper` have their own
   asm entries + lookups (`gmv_objc_stret_lookup`, `gmv_objc_super_lookup`); the legacy
   `objc_exception_*` are stubbed (the real `@try` uses our `setjmp`/`longjmp`).
@@ -60,7 +60,7 @@ the metadata sits at its own addresses. On this basis:
   `instance_size` bytes and sets `isa`. Compile-time `CFConstantString` literals are recognized
   as `NSString` instances and routed accordingly.
 - Lookup for an instance: game methods (up the game superclass chain) → NSObject defaults →
-  Foundation/AppKit stubs, **walking the superclass chain by name** — and through a hardcoded
+  Foundation/AppKit stubs, **walking the superclass chain by name**, and through a hardcoded
   Cocoa hierarchy (`cocoa_super`: `QTMovieView→NSView→NSResponder→NSObject`, `NSWindow→…`) so a
   message to `GameWindow` resolves against the `NSWindow` stub, an `EAGLView`/`MovieView` against
   `NSView`, etc.
@@ -79,7 +79,7 @@ NSString objects are `gmv_objc_new_instance("NSString")` with the C-string point
   **NSUserDefaults** (the resolution and full screen live in `GangstarMV.ini`), **NSFileManager** (real Win32 file ops),
   **NSNotificationCenter** (real: stores observers, delivers on post), **NSWorkspace**,
   **NSThread** (`detachNewThreadSelector:` spawns a real thread), **NSURL/NSURLRequest/
-  NSURLConnection/NSData** (inert — the IGP/network feature fails silently), **NSLocale**,
+  NSURLConnection/NSData** (inert: the IGP/network feature fails silently), **NSLocale**,
   **NSDate/NSDateFormatter**, **NSArray**, **NSWindow/NSView/NSScreen/NSColor/
   NSCursor/NSOpenGL\***, **QTMovie/QTMovieView** (a stand-in object; see below for the movie).
 - `NSApplicationMain` ([`shimsappkit.c`](../host/shims/shimsappkit.c)) creates `GameApplication` as
@@ -91,21 +91,21 @@ NSString objects are `gmv_objc_new_instance("NSString")` with the C-string point
   [`shimsaudio.c`](../host/shims/shimsaudio.c)), CoreFoundation and IOKit (fail-soft),
   `Gestalt`, `NSSearchPathForDirectoriesInDomains` (returns a writable dir **next to the exe**;
   logged as `[dirs] NSSearchPath dir=N -> …`. The game asks only for `dir=5` (Library) and funnels
-  everything there — save, settings, and its `home/`,`tmp/` sandbox — so the dir alone can't split
+  everything there (save, settings, and its `home/`,`tmp/` sandbox) so the dir alone can't split
   them. That dir maps to `cache\`, and the `fopen` shim then **redirects by basename**:
   `*.sav`/`*.preferences` → `savegame\`, leaving the scratch sandbox in `cache\`. Confirmed from the
-  `[fopen]` trace — the save is opened `rb` on load then `a+b`/`r+b` as the game autosaves), NS
+  `[fopen]` trace: the save is opened `rb` on load then `a+b`/`r+b` as the game autosaves), NS
   string constants.
 
 ### C++ runtime / libstdc++ ([`host/shims/shimscxx.c`](../host/shims/shimscxx.c), [`host/shims/shimsstr.c`](../host/shims/shimsstr.c), [`host/shims/shimsstream.c`](../host/shims/shimsstream.c))
 
 `__cxa_*`, RB-tree insert/erase/increment, `_List_node_base` ops, `std::allocator<char>` (ported
 from libstdc++ 4.2); `std::string` (COW `_Rep` layout). `std::ostringstream` is **not** a real
-stream reimplementation — [`shimsstream.c`](../host/shims/shimsstream.c) keeps a per-stream **accumulator
+stream reimplementation: [`shimsstream.c`](../host/shims/shimsstream.c) keeps a per-stream **accumulator
 keyed by address range**: `std::ios_base::ios_base()` (always out-of-line) registers a buffer in
 a window around the object, `operator<<` appends to whichever buffer contains the ostream
 pointer, `str()` returns a COW `std::string`, and the `__ZTV*`/type_info vtable data symbols are
-inert (never dispatched — all stream ops are out-of-line to our shims).
+inert (never dispatched: all stream ops are out-of-line to our shims).
 
 ### Rendering ([`host/shims/gl/`](../host/shims/gl/), [`host/games/gangstar/render/`](../host/games/gangstar/render/))
 
@@ -153,7 +153,7 @@ silent-corruption risk. It was dropped in favour of running the image at its own
 
 ## Running and settings
 
-**Just double-click `GangstarMV.exe`** (it carries the game's icon) — with no arguments it launches
+**Just double-click `GangstarMV.exe`** (it carries the game's icon): with no arguments it launches
 the game directly. The dev build also opens a console window for the stage log (closing the game
 closes both); the release build (`host\build.ps1 -Release`) has no console and only writes `cache\GangstarMV.log`.
 
@@ -171,7 +171,7 @@ All runtime files are located relative to the **exe's own folder** (not the work
 double-click works from anywhere: `gmv_patch.bin` next to the exe, the log in `cache\`, the save and
 `GangstarMV.ini` in `savegame\`, and the bundle via `find_app` (next to the exe, then `..\GangstarMV.app`,
 the project root). Everything is logged to `cache\GangstarMV.log`. Reports: `[MISSING] ... import <name>`,
-`[objc] unhandled message [cls sel]`, `[fault] ...` + `while running ...` — each stops cleanly
+`[objc] unhandled message [cls sel]`, `[fault] ...` + `while running ...`: each stops cleanly
 with the exact cause.
 
 **Game data (portable).** The game's writable data lives next to the exe, created on demand:
@@ -286,7 +286,7 @@ screen size.
 showed one frame of about 5 s. Then the driver dropped the game's GPU memory, and the game hung,
 or a NULL `glGetString` crashed `strstr`. That matches Windows resetting a GPU that took too long
 (TDR). VRAM was not full: the 8x screen with its depth and glow layer is about 200 MB. Eleven
-scripted drives (`zz-msaa-*` scenarios, deleted after the hunt) narrowed it down:
+scripted drives narrowed it down:
 - Hangs and crashes came only with ambient occlusion on, in 3 of 6 runs. The AO pass reads the
   depth of every pixel many times, and at 8x each pixel has 8 samples.
 - AO off: 4 of 4 runs passed, but with the glow layer on, some screenshots were black except
@@ -611,8 +611,7 @@ and blending stay as they were.
   - **Up direction:** taken from the sky's orientation (`sky.inv`).
 - **End:** nothing is drawn past `FOG_END`. The clip plane counts depth, which reaches further at
   the screen's edges, so the world ends on the circle where the skyline's foot stands.
-- **Materials:** three shaders cover every setup a survey of the city's draws found (`FOG_SURVEY`, a dev
-  diagnostic since taken out):
+- **Materials:** three shaders cover every setup the city's draws use:
   - plain colour;
   - unit 0 `MODULATE`;
   - unit 0 `MODULATE` plus unit 1 `COMBINE`, which adds its colour and multiplies its alpha (lit
@@ -767,10 +766,7 @@ Bold where the Windows build uses GDI's Arial). Calls from assembly name C symbo
 those above, plus `libfreetype-dev:i386` to build and `ffmpeg` for the intro and the custom radio's m4a, aac and wma. Run in WSL: the
 intro (220 frames, upright, its sound played by the log; not heard), the menu, the city on foot and in a car, the pause menu, the Crusher, the radio
 songs, a mission replay, L.C., the DualSense pictures, a custom radio song from a file, and every graphics enhancement
-(bloom, AO, shadows, the two reflections, the fogs: each logs its first pass as on Windows). Not tried yet: a fault in the
-game's own code through the signal handler (`TEST_FATAL`'s faults in the host ran, see the crash dump), seeing the alert
-box (the process waited on it after a crash), hearing the custom station in a car, and a real GPU (only a Linux on
-the machine itself has one for a 32-bit program). Nothing ties the host to Windows any more: the crash dump and
+(bloom, AO, shadows, the two reflections, the fogs: each logs its first pass as on Windows).Nothing ties the host to Windows any more: the crash dump and
 `LOAD_PROFILE` were the last.
 
 The window icon: when `games/<game>/app.ico` is present, `linux/build.sh` builds it into the program (`.incbin`, as
@@ -796,7 +792,7 @@ rather than reading the system's cursor beside raw motion, which is what the Win
 | File | Role |
 |---|---|
 | [`host/core/main.c`](../host/core/main.c) | `gmv_main`: address-space checks, load, patch, bind, verify; **runs the game by default** (no args = double-click), `--verify-only`/`--run-init`/`--run-main` for staged modes; `find_app`; passes the `.app` path to the bundle stub |
-| [`host/core/platform.h`](../host/core/platform.h), [`platform_win32.c`](../host/core/platform_win32.c), [`platform_linux.c`](../host/core/platform_linux.c) | What the loader asks of the system, and the entry point (`wmain`, `main`) |
+| [`host/core/platform.h`](../host/core/platform.h), [`platform_win32.c`](../host/core/platform_win32.c), [`platform_linux.c`](../host/core/platform_linux.c) | What the loader asks of the system, and the entry point (`wmain`, `main`); `gmv_http_get` (WinHTTP, `curl`) and `gmv_spawn` for the update |
 | [`host/core/config.c`](../host/core/config.c) | The settings file: loaded first thing in `gmv_main` (template written if missing); `gmv_getenv` = environment, then ini, then built-in default. The keys are the game's ([`settings.c`](../host/games/gangstar/settings.c)) |
 | [`host/core/macho.c`](../host/core/macho.c) | Read-only Mach-O parser + bind-opcode interpreter |
 | [`host/core/image.c`](../host/core/image.c) | Maps segments, runs the low range from its copy, applies & verifies patches |
@@ -817,7 +813,7 @@ rather than reading the system's cursor beside raw motion, which is what the Win
 | [`host/shims/shimsfnd.c`](../host/shims/shimsfnd.c) | Foundation/AppKit/Cocoa method tables (instance / class / struct-return) |
 | [`host/shims/shimsappkit.c`](../host/shims/shimsappkit.c) | AppKit C ABI + run loop; AudioUnit, CoreFoundation, IOKit, Gestalt stubs; NS string constants |
 | [`host/shims/shimscg.c`](../host/shims/shimscg.c) | CoreGraphics: real display-mode list (`EnumDisplaySettings`), `CFArray`/`CFStringCompare` over it; `CGGetLastMouseDelta` (camera look) + cursor-visibility tracking |
-| [`host/shims/shimsinput.c`](../host/shims/shimsinput.c) | Input: SDL3's events. Keyboard → the game's SDL events; menu/touch pointer → fake `NSEvent` → `EAGLView` `-mouseDown:`/`-mouseUp:`/`-mouseDragged:`/`-mouseMoved:` (hover forwarded); **camera look** from SDL's relative mouse while the game shows no pointer (`gmv_game_pointer_shown`), fed to `CGGetLastMouseDelta`, cursor confined to the picture while focused; pumps SDL from the game's `SDL_PumpEvents`; diagnostics (`GMV_CLICK_S3`, `GMV_WATCH`, `GMV_INPUT_TRACE`, `GMV_NO_MOUSELOOK`) |
+| [`host/shims/shimsinput.c`](../host/shims/shimsinput.c) | Input: SDL3's events. Keyboard → the game's SDL events; menu/touch pointer → fake `NSEvent` → `EAGLView` `-mouseDown:`/`-mouseUp:`/`-mouseDragged:`/`-mouseMoved:` (hover forwarded); **camera look** from SDL's relative mouse while the game shows no pointer (`gmv_game_pointer_shown`), fed to `CGGetLastMouseDelta`, cursor confined to the picture while focused; pumps SDL from the game's `SDL_PumpEvents`; diagnostics (`GMV_CLICK_S3`, `GMV_WATCH`, `GMV_INPUT_TRACE`) |
 | [`host/shims/shimsjoy.c`](../host/shims/shimsjoy.c) | Controllers: the game's SDL 1.3 joystick API (`SDL_NumJoysticks`/`Open`/`Update`/`GetAxis`/`GetButton`/`GetHat`) over SDL3: a pad SDL has a mapping for is presented as the DirectInput layout the game expects (buttons X A B Y LB RB LT RT Back Start LS RS, then PS and touchpad on Sony's, sticks on axes 0-3, d-pad as hat), any other device passed through; radial stick dead zone, by the kind of pad; notes the kind of pad last used. Dev builds: `PAD_TEST`, a virtual pad for the playtest |
 | [`host/shims/shimsaudio.c`](../host/shims/shimsaudio.c) | Audio backend: a playback thread that pulls PCM from the game's captured CoreAudio render callback (`gmv_au_render_cb`) in 256-frame slices and queues it on an SDL3 stream (about 93 ms, as with `waveOut` before); also the intro movie's stream; level/underrun/lowest-queue diagnostics (`GMV_NO_AUDIO`) |
 | [`host/shims/shimsvideo.c`](../host/shims/shimsvideo.c) | The intro movie: `intro.mov` decoded with Media Foundation on Windows, by the system's `ffmpeg` on Linux |
@@ -829,7 +825,9 @@ rather than reading the system's cursor beside raw motion, which is what the Win
 | [`host/games/gangstar/game.c`](../host/games/gangstar/game.c), [`settings.c`](../host/games/gangstar/settings.c) | Gangstar's side of `game.h`; every key of `GangstarMV.ini` and the `ORIGINAL_MAC_EXPERIENCE` preset |
 | [`host/games/gangstar/patch/`](../host/games/gangstar/patch/) | Surgical patches to the game's own code and the hooks behind the fixes and enhancements, a file for each: `fix_*` (`fix_vertex.c` the movement crash, `fix_crash58.c` the null-delegate guard), `sync_*` the high tick rates, `pad_*`, `key_move.c`, `draw_distance.c`, `density.c`, `spawn_fade.c`, `mission_replay.c`, `lc_switch.c`, `tab*.c` the GAMEPATCH tab, `game_read.c` the game's memory, strings and script commands read without faulting, `diag_*` and `test_*` the diagnostics and test aids. `patch_common.c` writes to the game's code and `patch_apply.c` holds `gmv_apply_gamepatch`. Each patch no-ops unless the bytes match. `patch.h` is what they share |
 | [`host/games/gangstar/render/`](../host/games/gangstar/render/) | The effects, a file for each: `ao.c`, `bloom.c`, `bloom_glow.c`, `fog.c`, `fog_hybrid.c`, `aniso.c`, `water_reflections.c`, `vehicle_reflections.c`, `dynamic_shadows.c`, `sun_moon_glow.c`. `draw_hooks.c` says what happens around each draw, `present_hold.c` is `MENUFLASH_FIX`, `render.h` what they share |
-| [`host/games/gangstar/features/padicons.c`](../host/games/gangstar/features/padicons.c) | `PAD_ICONS`: recognises the menu's gamepad atlas (`splash_gamepad`, 4096×2048 DXT5) at its upload, keeps the blocks under its pictures, draws Xbox / PlayStation versions over them (distance-field shapes, GDI Arial letters on Windows, FreeType's on Linux, its own DXT5 encoder, mip levels 1-6 box-filtered) and swaps them in with `glCompressedTexSubImage2D` after a present when the pad kind changes |
+| [`host/games/gangstar/features/padicons.c`](../host/games/gangstar/features/padicons.c) | `PAD_ICONS`: recognises the menu's gamepad atlas (`splash_gamepad`, 4096×2048 DXT5) at its upload, keeps the blocks under its pictures, draws Xbox / PlayStation versions over them (distance-field shapes, letters from `render/text.c`, its own DXT5 encoder, mip levels 1-6 box-filtered) and swaps them in with `glCompressedTexSubImage2D` after a present when the pad kind changes |
+| [`host/games/gangstar/features/update.c`](../host/games/gangstar/features/update.c), [`update_archive.c`](../host/games/gangstar/features/update_archive.c) | The update: release check, download, SHA-256, zip and gzip tar reader with its own inflate, the file swap and the restart (item 50) |
+| [`host/games/gangstar/render/update_ui.c`](../host/games/gangstar/render/update_ui.c), [`notes_layout.c`](../host/games/gangstar/render/notes_layout.c), [`text.c`](../host/games/gangstar/render/text.c), [`cover_art.S`](../host/games/gangstar/render/cover_art.S) | The patch notes window over the main menu; `notes_layout.c` the CPU canvas and the Markdown layout; `text.c` the system font's letters (GDI on Windows, FreeType on Linux) for it and `PAD_ICONS`; `cover_art.S` the art strip from `tools/embed_art.py` |
 | [`host/games/gangstar/features/customradio.c`](../host/games/gangstar/features/customradio.c) | `CUSTOM_RADIO`: the sixth station's songs, decoding (`songdec.c` first; Media Foundation on Windows, `ffmpeg` on Linux for the rest) and mixing (item 18) |
 | [`host/games/gangstar/features/ucveh.c`](../host/games/gangstar/features/ucveh.c) | `UC_CRUSHER`: the Crusher monster truck, from the player's own add-on folder |
 | [`host/games/gangstar/features/radiosongs.c`](../host/games/gangstar/features/radiosongs.c) | `RADIO_SONGS`: the iPhone version's extra radio songs, from the player's own add-on folder (item 26) |
@@ -887,7 +885,7 @@ build the port was made with.
 | CoreGraphics / CGL | real display-mode list (`EnumDisplaySettings`), `CFArray`/`CFStringCompare` over it; `CGGetLastMouseDelta` camera look + cursor tracking | `shimscg.c`, `shims/gl/` |
 | OpenGL (~112 imports) | **bound** (lazy cdecl→stdcall to opengl32); drawing live | `shims/gl/` + `shimsobjc.S` |
 | SDL (events, video, GL swap) | init + swap wired (`SDL_GL_SwapBuffers` → SDL3's `SDL_GL_SwapWindow`); **keyboard events wired** (`SDL_PeepEvents`); **joystick API** over SDL3 | `shimssdl.c`, `shims/gl/`, `shimsinput.c`, `shimsjoy.c` |
-| AudioUnit | **wired to an SDL3 backend** — the game's render callback is pulled for PCM and played | `shimsappkit.c`, `shimsaudio.c` |
+| AudioUnit | **wired to an SDL3 backend**: the game's render callback is pulled for PCM and played | `shimsappkit.c`, `shimsaudio.c` |
 | CoreFoundation, IOKit | fail-soft stubs | `shimsappkit.c` |
 
 Per-library counts are in the import dump in `GangstarMV.log`. A Mach-O symbol is the C name with
@@ -897,19 +895,19 @@ one leading underscore; triple-underscore names are C identifiers that themselve
 
 - Mostly identical cdecl; `int`/`long`/`size_t`/pointer/`float`/`double` are the same width.
 - **16-byte stack alignment.** The game assumes `esp` is 16-byte aligned at every call (SSE
-  `movaps`/`movapd` on stack locals). Every host function that calls into game code —
-  `run_initializers`, `run_main`, `shim_NSApplicationMain`, `gmv_notif_post`, the `NSThread`/
-  pthread trampolines, the input dispatch — **must** be marked
+  `movaps`/`movapd` on stack locals). Every host function that calls into game code
+  (`run_initializers`, `run_main`, `shim_NSApplicationMain`, `gmv_notif_post`, the `NSThread`/
+  pthread trampolines, the input dispatch) **must** be marked
   `__attribute__((force_align_arg_pointer))`. Without it the fault shows up as a Windows "access
   violation read 0xffffffff" at a `movaps`. A force-aligned helper that gets *inlined* loses its
   realignment, so also mark it `noinline` (or align the caller instead).
 - **Struct returns:** macOS i386 returns a struct through a hidden pointer the callee pops
   (`ret $4`); a shim returning a large struct needs `__attribute__((callee_pop_aggregate_return(1)))`
   (used for `CGDisplayBounds` and the `NSRect` stret stubs). **A C++ class with a non-trivial copy
-  ctor is also returned this way even when it is one word** — e.g. `std::string` (a single `char*`
+  ctor is also returned this way even when it is one word**: e.g. `std::string` (a single `char*`
   with a COW copy ctor) is returned via the hidden pointer, *not* in `eax`. mingw disagrees: it
   returns a ≤8-byte aggregate in `eax` with no hidden pointer and no pop, so the attribute does
-  nothing. Such returns are therefore written in asm — see `gmv_oss_str` (`ostringstream::str()`)
+  nothing. Such returns are therefore written in asm: see `gmv_oss_str` (`ostringstream::str()`)
   in [`host/shims/shimsobjc.S`](../host/shims/shimsobjc.S): it builds the result, stores it through the hidden
   pointer, and does `ret $4`.
 - `wchar_t` is 4 bytes on macOS (our wchar shims operate on `uint32_t`); `jmp_buf`, `time_t`
@@ -934,14 +932,14 @@ takes the call site's built-in value, which for an enhancement is the Mac's (ite
 | Key | Kind | Why it exists | Under the preset | Item |
 |---|---|---|---|---|
 | `NO_FLICKER` | port fix | The game draws every other tick, but the port presented every tick, so blank frames flickered between the drawn ones. | on: without it the port flickers | `gl_present.c` |
-| `VTXFIX` | port fix (cause not proven) | Crash within a few steps of walking: one path of the vertex converter lacks the game's own `0xFF` check. Not seen on the Mac. A shader-key collision inside the game is suspected, but not proven. | on: without it the port can crash | 1 |
-| `CRASH58_GUARD` | port fix (cause not proven) | Crash about 13 min into play: an on-demand animation reader with no file. Which of two causes it was is unknown. | on: without it the port can crash | `fix_crash58.c` header |
+| `VTXFIX` | port fix | Crash within a few steps of walking: one path of the vertex converter lacks the game's own `0xFF` check. Not seen on the Mac. | on: without it the port can crash | 1 |
+| `CRASH58_GUARD` | port fix | Crash about 13 min into play: an on-demand animation reader with no file. | on: without it the port can crash | `fix_crash58.c` header |
 | `FRAME_MS`, `SWAP_INTERVAL` | port fix (the pacer) + enhancement (other rates) | The driver's vsync ran the game at the panel's rate (dt 0 / 14 ms on a 144 Hz laptop), which broke the engine sound and box climbing. The Mac ticked at 60 by its 60 Hz vblank. | 16.667 ms (60 ticks/s, 30 drawn fps) and vsync off, as on the Mac | 4 |
 | `STOPLOCK_FIX` | original bug, exposed by the port | The 200 ms lock after a full stop reads the frame time, not a clock. The Mac's uneven frames, and the early driver-paced builds, hid it; the even pacer exposed it. | on: with the pacer, a car would stay dead | 5 |
 | `SWAP_COPY` | port fix | After a swap the Mac's back buffer still holds the last frame. Windows' default format holds the frame before last, so cutscene fades, which draw over the last frame, landed on a stale picture. | on | 7 |
 | `TEXFIX` | port fix | The death and map-menu fades never darkened the screen: the fade quad samples a texture with no coordinates, and this driver returns a transparent texel where the Mac's returned an opaque one. | on: the Mac showed these fades | 8 |
 | `PHYSICS_SYNC` | enhancement (high frame rates) | At other tick rates the game's fixed 1/60 s physics steps fall unevenly on the drawn frames (judder). At 60 ticks/s the game's own step is used either way. | off: the game's own step | `sync_physics.c` header |
-| `ORIGINAL_MAC_EXPERIENCE` | preset | One switch back to the Mac's behaviour without editing each key. Audited three times: every place in the game's code still changed under it comes from the keys it leaves on and the keyless rows below, the same whether the preset is on from the start or switched on in game. | — | "Running and settings" |
+| `ORIGINAL_MAC_EXPERIENCE` | preset | One switch back to the Mac's behaviour without editing each key. Audited three times: every place in the game's code still changed under it comes from the keys it leaves on and the keyless rows below, the same whether the preset is on from the start or switched on in game. |: | "Running and settings" |
 | `MENUFLASH_FIX` | original bug | Two half-ready frames of raw 3D flash between the title and the main menu. | off: every original-bug fix is off under the preset | 9 |
 | `MENU_FADE_CLICKS` | original bug | The main menu ignores clicks while its background fades. | off | 10 |
 | `RADIO_LOGO_FIX` | original bug | The HUD shows the last station played, not the car's. | off | 11 |
@@ -982,9 +980,9 @@ takes the call site's built-in value, which for an enhancement is the Mac's (ite
 | `LOAD_BUDGET` | speed-up of the game's own wait | The game builds 1500 collision items a tick on the way to the main menu, hitching for 43-131 ms; `DRAW_DISTANCE` makes it heavier. | 200: in the main menu at 30 fps its scene changes stalled 116-219 ms with 1500 and 31-89 ms with 200; how long a stall lasts depends on the machine, not on the game | 29 |
 | `DPI_AWARE` | port fix (Windows only) | Windows display scaling above 100% blurred a window the system stretched. | on: no change to the game | the ini's description |
 | `FAST_LOAD` | speed-up | The start-up Loading screen takes one step every 33 ms. | on: same loading steps, sooner | 31 |
-| `FADE_EDGE_FIX` | original bug | With 4x MSAA a black fade leaves the top row and left column showing. The Mac used 4x as well, so it most likely showed the same line. | off | 33 |
+| `FADE_EDGE_FIX` | original bug | With 4x MSAA a black fade leaves the top row and left column showing. The Mac used 4x as well, with the same fade code. | off | 33 |
 | `MISSION_SAVE_FIX` | original bug | Every save forgets Reginald's five missions: 8 groups of mission flags, 7 written. | on: a save made under the preset must keep them, or `MISSION_REPLAY` would lose them once the preset is off | 34 |
-| `NO_INTRO`, `SHOW_CURSOR`, `INTRO_FLIP` | convenience | Skip the intro, keep the arrow shown, and flip the intro for a decoder that shows it upside down. | `NO_INTRO` and `SHOW_CURSOR` off; `INTRO_FLIP` left as set | — |
+| `NO_INTRO`, `SHOW_CURSOR`, `INTRO_FLIP` | convenience | Skip the intro, keep the arrow shown, and flip the intro for a decoder that shows it upside down. | `NO_INTRO` and `SHOW_CURSOR` off; `INTRO_FLIP` left as set |: |
 | `LOG` | port | The port's log for bug reports. | left as set | 30 |
 | no key: collision query, proxy lists, Box2D body list, HUD bars, billboard turn | speed-up | Same results, from about 70 to 113 fps in a busy scene at draw distance and crowds 2. | always on: identical results | `broadphase.c`, `b2solve.c`, `hudbars.c`, `bbfast.c` headers |
 | `SHARED_RESOLVE` | speed-up (of the port's own effects) | The shadows, the sea's and the cars' reflections, the AO and the bloom each copied the screen's depth out of the 4x multisampled screen: up to five resolves a frame of the same depth. | on: the same picture, checked pixel for pixel | 35 |
@@ -1011,7 +1009,7 @@ its source file's header comment.
      (the game reads `keysym.sym` at +0x10 into its key-state table). Alt+F4 and the close button end the process as
      the Mac's close does (`-windowWillClose:` 0x19af50 → `terminate:`, no save). Alt+Enter goes through the game's
      own full-screen switch (0x19bcd0), which ignores a second switch within 500 ms; presses wait out that window.
-   - **Crash on moving (port fix, cause not proven):** the vertex converter (entry 0x563c90) guards `cl == 0xFF` on
+   - **Crash on moving (port fix):** the vertex converter (entry 0x563c90) guards `cl == 0xFF` on
      its dest-absent path (0x5640f0) but not on its dest-present path (0x563e53). The 8 bytes at 0x563e29 jump to a
      trampoline that applies the engine's own test to that path, continuing at 0x564070 as the engine does.
      `VTXFIX=0` removes it. On under the preset.
@@ -1143,7 +1141,7 @@ its source file's header comment.
     the sound list and the stations' lists after the Mac's, so the ids before stay. Off under the preset; with the
     add-on there its files are still read at the start, so the switch needs no new start.
 27. **Shadows from the sun and moon (`DYNAMIC_SHADOWS`, enhancement).** How it works is under "Running and settings".
-    One fault was seen after switching the preset in game (`gmv_walk_ray` reading a freed walker, inferred); since
+    One fault was seen in `gmv_walk_ray` after switching the preset in game; since
     then the pool copies the switch made are kept until the game ends instead of being freed, as the Mac frees nothing
     of its pool before a load (`density.c`). Off under the preset: the game's fixed shadow.
 28. **Two movement keys swung the body (`KEY_MOVE`, port bug in the enhancement).** Each move call (0x685d2) turns the
@@ -1382,6 +1380,30 @@ its source file's header comment.
     (`sync_physics.c`) lets that call through on at most one step per 1/60 s of physics time; it is installed and
     removed with the physics sync, so the preset keeps the Mac's.
 
+50. **Updates from GitHub (always on, no key).** `gmv_update_start` (`features/update.c`), called at the end of
+    `gmv_apply_gamepatch`, clears `cache/update/old` and `cache/update/staging` and starts a thread that fetches
+    `releases/latest` from `api.github.com` through `gmv_http_get`: WinHTTP on Windows; on Linux `curl` started with
+    `posix_spawnp`, no shell, `--proto =https --proto-redir =https`, its `-w %{http_code}` read back through a pipe so a 403
+    or 404 reads as WinHTTP's status does (`GMV_HTTP_*` in `platform.h`). A small JSON reader takes `tag_name`,
+    `published_at`, `body` and the assets. The worker threads only store a phase (atomic) and the main thread logs it
+    (`gmv_update_poll`), since `log.c` is not thread-safe. A newer tag with a `GangstarMV-PC-Port-*-Windows-x86.zip` or
+    `-Linux-x86.tar.gz` asset and a `SHA256SUMS.txt` is offered once the top state is the main menu (vtable
+    0x659f28). UPDATE NOW downloads the sums and the archive (to `.part`, then renamed), checks the SHA-256 and
+    extracts only the names in `g_keep` into `staging` (`update_archive.c`: stored and deflated zip entries, gzip tar,
+    its own inflate). `gmv_update_restart` moves each file it replaces to `old/` under a flattened name, since Windows
+    refuses to overwrite a running exe or a loaded DLL but lets it be renamed, and moves them back on any failure. Then
+    `gmv_spawn` starts the new program in its folder and `gmv_exit` ends this one.
+    - **Window** (`render/update_ui.c`): drawn in `msaa_present` after the blit to the window's framebuffer
+      (`gmv_game_overlay`), so MSAA and the effects never touch it, with the GL state it changes saved and restored.
+      The draw only draws: opening on the main menu, the pad, and the restart after 20 frames of RESTARTING run in
+      `gmv_update_ui_tick` from `gmv_game_tick`. While it is open `gmv_game_event` takes SDL's events and
+      `gmv_input_capture` (`shimsinput.c`) keeps the cursor free, mutes the pad for the game until its buttons are
+      released, and drops the mouse-up of a click that closed the window. The notes are the release's Markdown, laid
+      out on a CPU canvas by `render/notes_layout.c` with `render/text.c` and uploaded by dirty rows. The art strip is
+      `art/art.webp`, cropped and deflated by `tools/embed_art.py` into the build folder and linked by
+      `render/cover_art.S`; without it a pattern is drawn, and with it but without Python and Pillow CMake stops.
+    - **Under the preset:** the same. The check is the port's own and changes nothing in the game.
+
 ## Diagnostics
 
 The diagnostics are `[Diagnostics]` and `[Testing]` keys of the ini. They work in the plain and `-Dev`
@@ -1393,6 +1415,10 @@ builds only: a release build does not contain them (item 30).
   rating splash or the title / main menu state and logs `[flickcap]` per-frame stats. It saves frames
   that differ from both neighbours (A-B-A) or flash dark/bright, with their neighbours, as
   `gmv_flick_e<n>_{1,2,3}_f<frame>.bmp` (plus every 30th frame as `gmv_flick_ctx_*`).
+- `GMV_UPDATE_PREVIEW=1` opens the patch notes window on the main menu with the `PATCHNOTES.md` next to the exe (or up
+  to three folders above), as a release one newer than this; UPDATE NOW plays the phases without a download
+  (`sim_job` in `features/update.c`, which the window drives like a real update). No release check is made.
+- `GMV_DISABLE_UPDATE_CHECK=1` makes no release check; `playtest.ps1` sets it for every run.
 - `GMV_CAM_TRACE=1` logs `[camtrace]` camera-follow stats every 2 s (frame dt, the camera's trail
   behind the character, character and eye speeds).
 

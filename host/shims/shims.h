@@ -194,6 +194,8 @@ int   gmv_joy_hat(void *joystick, int hat);
 int   gmv_joy_style(void);
 int   gmv_joy_any_button(void);
 int   gmv_joy_peek(float *x, float *y, unsigned *buttons, int *hat);
+void  gmv_joy_mute(int on);
+void  gmv_input_capture(int on);
 unsigned gmv_joy_last_use(void);
 unsigned gmv_input_last_key(void);
 unsigned gmv_input_tick(void);

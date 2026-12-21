@@ -259,8 +259,12 @@ void msaa_resolve(GLint x, GLint y, GLint w, GLint h)
 
 void msaa_present(void)
 {
-    if (!g_ms_fbo)
+    if (!g_ms_fbo) {
+        int cw = 0, ch = 0;
+        gmv_gl_client_size(&cw, &ch);
+        gmv_game_overlay(cw, ch);
         return;
+    }
     GLint dfb = 0, rfb = 0;
     dfb = gmv_gl_cur_fb(MS_DRAW_FB_BINDING);
     rfb = gmv_gl_cur_fb(MS_READ_FB_BINDING);
@@ -294,6 +298,7 @@ void msaa_present(void)
         int gy = ch - y - h;
         msf.BlitFramebuffer(0, 0, g_ms_w, g_ms_h, x, gy, x + w, gy + h, GL_COLOR_BUFFER_BIT, GL_LINEAR);
     }
+    gmv_game_overlay(cw, ch);
     if (sc) glEnable(GL_SCISSOR_TEST);
     msf.BindFramebuffer(MS_READ_FB, (GLuint)rfb);
     msf.BindFramebuffer(MS_DRAW_FB, (GLuint)dfb);

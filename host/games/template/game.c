@@ -47,6 +47,8 @@ void gmv_game_alt_enter(void) {}
 void gmv_game_full_screen_tick(void) {}
 int gmv_game_pad_pointer(void) { return 0; }
 int gmv_game_pointer_shown(void) { return 1; }
+int gmv_game_event(const void *sdl_event) { (void)sdl_event; return 0; }
+void gmv_game_overlay(int w, int h) { (void)w; (void)h; }
 void gmv_game_tick(void) {}
 void gmv_game_between_frames(void) {}
 void gmv_game_frame_end(void) {}

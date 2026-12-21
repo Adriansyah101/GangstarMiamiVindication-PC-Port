@@ -4,6 +4,7 @@
 #include <string.h>
 #include <wchar.h>
 #include <windows.h>
+#include <winhttp.h>
 
 #include "layout.h"
 #include "log.h"
@@ -159,6 +160,101 @@ void gmv_alert(const char *text, int on_top)
     if (!to_wide(text, w, 2048))
         w[0] = 0;
     MessageBoxW(NULL, w, L"" GMV_GAME_NAME, MB_OK | MB_ICONERROR | (on_top ? MB_TOPMOST | MB_SETFOREGROUND : 0));
+}
+
+int gmv_http_get(const char *url, const char *accept, const char *path, int timeout_ms, volatile long *got,
+                 volatile int *cancel)
+{
+    wchar_t wurl[1024], host[256], obj[1024], head[160];
+    char buf[16384];
+    int r = GMV_HTTP_FAILED;
+    HINTERNET ses = NULL, con = NULL, req = NULL;
+    FILE *f = NULL;
+    URL_COMPONENTS uc;
+    memset(&uc, 0, sizeof uc);
+    uc.dwStructSize = sizeof uc;
+    uc.lpszHostName = host;
+    uc.dwHostNameLength = 256;
+    uc.lpszUrlPath = obj;
+    uc.dwUrlPathLength = 1024;
+    if (!to_wide(url, wurl, 1024) || !WinHttpCrackUrl(wurl, 0, 0, &uc) || uc.nScheme != INTERNET_SCHEME_HTTPS)
+        return GMV_HTTP_FAILED;
+    if (_snwprintf(head, 160, L"Accept: %hs", accept) < 0)
+        return GMV_HTTP_FAILED;
+    ses = WinHttpOpen(L"GangstarMV-PC-Port", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME,
+                      WINHTTP_NO_PROXY_BYPASS, 0);
+    if (!ses || !WinHttpSetTimeouts(ses, timeout_ms, timeout_ms, timeout_ms, timeout_ms))
+        goto done;
+    con = WinHttpConnect(ses, host, uc.nPort, 0);
+    req = con ? WinHttpOpenRequest(con, L"GET", obj, NULL, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES,
+                                   WINHTTP_FLAG_SECURE)
+              : NULL;
+    DWORD redirect = WINHTTP_OPTION_REDIRECT_POLICY_DISALLOW_HTTPS_TO_HTTP;
+    if (!req || !WinHttpSetOption(req, WINHTTP_OPTION_REDIRECT_POLICY, &redirect, sizeof redirect) ||
+        !WinHttpSendRequest(req, head, (DWORD)-1, WINHTTP_NO_REQUEST_DATA, 0, 0, 0) ||
+        !WinHttpReceiveResponse(req, NULL))
+        goto done;
+    DWORD status = 0, sz = sizeof status;
+    if (!WinHttpQueryHeaders(req, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX,
+                             &status, &sz, WINHTTP_NO_HEADER_INDEX))
+        goto done;
+    if (status != 200) {
+        r = (int)status;
+        goto done;
+    }
+    f = gmv_fopen(path, "wb");
+    if (!f)
+        goto done;
+    for (;;) {
+        DWORD n = 0;
+        if (*cancel) {
+            r = GMV_HTTP_CANCELLED;
+            goto done;
+        }
+        if (!WinHttpReadData(req, buf, sizeof buf, &n))
+            goto done;
+        if (!n)
+            break;
+        if (fwrite(buf, 1, n, f) != n)
+            goto done;
+        if (got)
+            *got += (long)n;
+    }
+    r = GMV_HTTP_OK;
+done:
+    if (f && fclose(f))
+        r = r ? r : GMV_HTTP_FAILED;
+    if (r && f)
+        gmv_remove(path);
+    if (req)
+        WinHttpCloseHandle(req);
+    if (con)
+        WinHttpCloseHandle(con);
+    if (ses)
+        WinHttpCloseHandle(ses);
+    return r;
+}
+
+int gmv_spawn(const char *exe)
+{
+    wchar_t w[MAX_PATH], dir[MAX_PATH], line[MAX_PATH + 2];
+    STARTUPINFOW si;
+    PROCESS_INFORMATION pi;
+    memset(&si, 0, sizeof si);
+    si.cb = sizeof si;
+    if (!to_wide(exe, w, MAX_PATH))
+        return 0;
+    wcscpy(dir, w);
+    wchar_t *cut = wcsrchr(dir, L'\\');
+    if (cut)
+        *cut = 0;
+    _snwprintf(line, MAX_PATH + 2, L"\"%ls\"", w);
+    line[MAX_PATH + 1] = 0;
+    if (!CreateProcessW(w, line, NULL, NULL, FALSE, 0, NULL, cut ? dir : NULL, &si, &pi))
+        return 0;
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+    return 1;
 }
 
 void gmv_release_cursor(void)

@@ -9,7 +9,7 @@ tools\playtest\playtest.ps1 boot -Exe <path>    another exe, such as a release b
 tools\playtest\playtest.ps1 -List
 ```
 
-Each run gets its own folder, `build\playtest\run`, with a copy of the exe; `build\savegame` is never touched. Only the keys a scenario names are set, the rest are defaults. Results go to `build\playtest\results\<time>\<scenario>`: `result.txt`, the log, the screenshots and any crash dump.
+Each run gets its own folder, `build\playtest\run`, with a copy of the exe; `build\savegame` is never touched. Only the keys a scenario names are set, the rest are defaults. Every run sets `GMV_DISABLE_UPDATE_CHECK=1`, so a dev build does not ask GitHub for a release; a release build ignores it and asks. Results go to `build\playtest\results\<time>\<scenario>`: `result.txt`, the log, the screenshots and any crash dump.
 
 Input is real (SendInput): the window takes the focus, mouse and keyboard while it runs. If the window loses the focus the scenario stops with FOCUS LOST and no more input is sent.
 

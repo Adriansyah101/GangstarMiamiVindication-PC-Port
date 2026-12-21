@@ -75,7 +75,7 @@ detail. What changed in each release is in [`PATCHNOTES.md`](PATCHNOTES.md).
 - **CoreGraphics, CoreFoundation and IOKit.** The monitor's real display modes, the mouse movement for the camera, and
   harmless stand-ins for the rest.
 - **Offline.** The network classes do nothing, so the game's online buttons report that there is no connection. The
-  port has no network code.
+  port's only connection is its own update check (see Updates below).
 - **Coverage.** 477 of the 528 imports are implemented. An audit found no way for this build of the game to reach the
   other 51.
 
@@ -346,6 +346,20 @@ detail. What changed in each release is in [`PATCHNOTES.md`](PATCHNOTES.md).
   with its own engine sound and exhaust smoke. It needs `add-on/crusher.pak`, made from your own copy of Urban Crime.
 - **Live switching.** The add-ons switch on and off in game with no restart. No add-on or song is included.
 
+### Updates (always on, also under `ORIGINAL_MAC_EXPERIENCE`)
+
+- **The check.** At start-up a background thread asks `api.github.com` for the repository's latest release. A newer
+  tag with an archive for this system and a `SHA256SUMS.txt` is offered on the main menu. The answer and any failure
+  go to the log.
+- **The patch notes window.** Drawn over the main menu: the release's notes (its Markdown: headings, lists, tables and
+  code), a banner with the two versions, the release date and the download size, and **UPDATE NOW** and **LATER**.
+  It takes the mouse, keyboard and gamepad while it is open and gives them back when it closes.
+- **The update.** The archive is downloaded from `github.com`, its SHA-256 checked against `SHA256SUMS.txt`, and only
+  the port's own files are taken from it. The running program moves to `cache/update/old`, the new files take its
+  place and the game starts again. A file that cannot be replaced puts the old ones back.
+- **On each system.** Windows uses WinHTTP. Linux runs `curl` without a shell, HTTPS only, redirects included.
+- **Nothing else is sent.** No telemetry, settings, log or save goes with the requests.
+
 ## Builds
 
 - **CMake** (`host/CMakeLists.txt`) is the only build, with presets for Windows (MSYS2's 32-bit gcc) and Linux (gcc
@@ -357,6 +371,9 @@ detail. What changed in each release is in [`PATCHNOTES.md`](PATCHNOTES.md).
 - **Release builds** have no debug mode. The traces, surveys, test aids, console and `GMV_*` environment overrides are
   not compiled in, and the exe holds no path or name from the machine that built it.
 - **Release folders** include `add-on` and `custom radio` folders, each with a note on what goes there.
+- **Cover art** for the update window is built into a release from the local `art/` folder by
+  `tools/embed_art.py` into each build folder. A build without it draws a plain pattern there; with `art/` but without
+  Python and Pillow the build stops and says so.
 - **A CI workflow** builds the Windows and Linux variants with no game files, and treats any warning as a failure.
 
 ## Tools

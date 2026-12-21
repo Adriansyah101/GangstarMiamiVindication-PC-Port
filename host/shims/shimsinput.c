@@ -286,10 +286,19 @@ static int show_os_cursor(void)
     return v;
 }
 
+static int g_capture;
+static unsigned g_up_owed;
+
+void gmv_input_capture(int on)
+{
+    g_capture = on;
+    gmv_joy_mute(on);
+}
+
 static void cursor_sync(void)
 {
     static int off;
-    int want = gmv_input_is_cursor_hidden() && !show_os_cursor();
+    int want = gmv_input_is_cursor_hidden() && !show_os_cursor() && !g_capture;
     if (want != off && gmv_gl_window()) {
         off = want;
         if (want)
@@ -303,7 +312,7 @@ static void look_mode_sync(void)
 {
     static int relative;
     SDL_Window *w = gmv_gl_window();
-    int want = !gmv_game_pointer_shown();
+    int want = !gmv_game_pointer_shown() && !g_capture;
     if (!w || want == relative)
         return;
     relative = want;
@@ -378,6 +387,14 @@ static void input_button(const SDL_MouseButtonEvent *e)
 
 static void input_event(const SDL_Event *e)
 {
+    if (e->type == SDL_EVENT_MOUSE_BUTTON_DOWN || e->type == SDL_EVENT_MOUSE_BUTTON_UP) {
+        unsigned bit = 1u << (e->button.button & 31), owed = g_up_owed & bit;
+        g_up_owed = e->button.down && g_capture ? g_up_owed | bit : g_up_owed & ~bit;
+        if (owed && !e->button.down && !g_capture)
+            return;
+    }
+    if (gmv_game_event(e))
+        return;
     switch (e->type) {
     case SDL_EVENT_KEY_DOWN:
         input_key_down(&e->key);
@@ -538,7 +555,7 @@ static void pad_pointer(void)
     uint64_t now = SDL_GetPerformanceCounter();
     float x, y, dt, m;
     unsigned b;
-    int hat, on = gmv_game_pad_pointer() && g_focus;
+    int hat, on = gmv_game_pad_pointer() && g_focus && !g_capture;
 
     dt = last ? (float)(now - last) / (float)SDL_GetPerformanceFrequency() : 0.0f;
     last = now;
