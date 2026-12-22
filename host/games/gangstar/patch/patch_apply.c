@@ -8,6 +8,8 @@
 #include "patch.h"
 #include "update.h"
 
+int mac_features_on, mac_out_pending;
+
 void mac_features_in(void)
 {
     patch_undo *keep = patch_undo_now;
@@ -72,12 +74,20 @@ void mac_features_out(void)
     int n = mac_undo.n;
     patch_undo_all(&mac_undo);
     mac_features_on = 0;
-    g_cr_hooked = g_cs_hooked = g_tk_ok = g_pl_ok = g_pl_cam_hooked = g_ph_ok = g_km_ok = g_ssf_ok = 0;
-    g_sm_hooked = fog_sky_wrapped = g_fog_all = 0;
-    sky_k = 0;
-    mr_unlock_prev = 0;
-    phys_installed = g_phys_on = kick_tried = grip_tried = 0;
-    cs_mgr_hooked = cs_installed = g_cam_sync = ws_installed = g_ws_on = as_installed = g_as_on = 0;
+    custom_radio_out();
+    cutscene_keys_out();
+    tutorial_keys_out();
+    pad_layout_out();
+    pad_hints_out();
+    key_move_out();
+    switch_save_fix_out();
+    sun_moon_out();
+    fog_out();
+    mission_replay_out();
+    physics_sync_out();
+    cam_sync_out();
+    walk_sync_out();
+    ai_sync_out();
     gmv_log("[gamepatch] the other enhancements' hooks out too (%d patches): the bytes the game shipped with\n", n);
 }
 
@@ -111,6 +121,7 @@ void gmv_apply_gamepatch(void)
     apply_ai_sync();
     apply_veh_trace();
     apply_crash58_guard();
+    apply_data_file_guard();
     apply_stoplock_fix();
     apply_ai_steer();
     apply_boat_seat();

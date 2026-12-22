@@ -10,7 +10,6 @@
 #include "gangstar.h"
 #include "patch.h"
 
-#if GMV_DEV
 #define TC_LION_TITLE 0x904d
 #define TC_SC_ID      0x00032560u
 #define TC_ENTITY     0x00034af8u
@@ -313,6 +312,3 @@ void gmv_test_chase_tick(void)
     }
     tc_follow(now);
 }
-#else
-void gmv_test_chase_tick(void) {}
-#endif

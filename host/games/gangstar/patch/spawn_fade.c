@@ -33,7 +33,8 @@ typedef struct {
     int list;
 } sf_ent;
 static sf_ent sf_e[SF_N];
-int sf_n, sf_live, sf_depth, sf_lost;
+int sf_hooked;
+static int sf_n, sf_live, sf_depth, sf_lost;
 static const uint32_t sf_wlists[3] = {0x418, 0x424, 0x430};
 static int sf_wlen[3];
 static uint32_t sf_mgr[8];
@@ -129,15 +130,26 @@ static void sf_drop(sf_ent *e)
     *e = sf_e[--sf_n];
 }
 
+static unsigned sf_cat(uint32_t obj)
+{
+    const uint8_t *cats = (const uint8_t *)(uintptr_t)*(const uint32_t *)(uintptr_t)SF_CATS;
+    return cats ? cats[*(const uint8_t *)(uintptr_t)(obj + 0x24)] : 0;
+}
+
+/* 0x63e174: car 3, motorbike 4, person 8 */
+static int sf_fades(unsigned cat)
+{
+    return cat == 3 || cat == 4 || cat == 8;
+}
+
 static void sf_place(sf_ent *e)
 {
     uint32_t node = *(const uint32_t *)(uintptr_t)(e->obj + 0x10);
-    const uint8_t *cats = (const uint8_t *)(uintptr_t)*(const uint32_t *)(uintptr_t)SF_CATS;
     if (node) {
         const float *t = (const float *)(uintptr_t)(node + 0x40);
         e->x = t[0], e->y = t[1], e->z = t[2];
     }
-    e->r = cats && cats[*(const uint8_t *)(uintptr_t)(e->obj + 0x24)] == 8 ? SF_PERSON : SF_CAR;
+    e->r = sf_cat(e->obj) == 8 ? SF_PERSON : SF_CAR;
 }
 
 static sf_ent *sf_start(uint32_t obj, int out, float a0, double now)
@@ -241,7 +253,7 @@ static uint32_t *sf_pool(int *n)
     return pd_pool_on ? pd_pool : (uint32_t *)(uintptr_t)PD_POOL_OLD;
 }
 
-void sf_before_make(void)
+static void sf_before_make(void)
 {
     if (!sf_live)
         return;
@@ -250,7 +262,7 @@ void sf_before_make(void)
     memcpy(sf_snap, p, n * sizeof *p);
 }
 
-void sf_after_make(void)
+static void sf_after_make(void)
 {
     if (!sf_live)
         return;
@@ -258,15 +270,24 @@ void sf_after_make(void)
     const uint32_t *p = sf_pool(&n);
     double now = sf_now();
     for (int i = 0; i < n; i++)
-        if (sf_snap[i] && !p[i] && sf_start(sf_snap[i], 0, 0, now))
+        if (sf_snap[i] && !p[i] && sf_fades(sf_cat(sf_snap[i])) && sf_start(sf_snap[i], 0, 0, now))
             sf_made++;
+}
+
+__attribute__((cdecl, force_align_arg_pointer, noinline))
+static int gmv_spawn_make(uint32_t sp, uint32_t loc)
+{
+    sf_before_make();
+    int r = ((int (*)(uint32_t, uint32_t))(uintptr_t)PD_MAKE_FN)(sp, loc);
+    sf_after_make();
+    return r;
 }
 
 __attribute__((cdecl, force_align_arg_pointer, noinline))
 static uint32_t gmv_sf_remove(uint32_t world, uint32_t obj)
 {
     sf_ent *e = sf_find(obj);
-    if (sf_live) {
+    if (sf_live && sf_fades(sf_cat(obj))) {
         double now = sf_now();
         if (!e && (e = sf_start(obj, 1, 1, now)) != NULL)
             sf_gone++;
@@ -419,4 +440,7 @@ void apply_spawn_fade(void)
             sf_live ? "=1" : " hooked (off for now)", SF_MS);
 }
 
-int mac_features_on, mac_out_pending, uc_loaded;
+void spawn_fade_out(void)
+{
+    sf_hooked = sf_live = sf_n = 0;
+}

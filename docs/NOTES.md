@@ -676,6 +676,8 @@ template builds are the same bytes apart from the PE time stamp and checksum, an
 in `find`'s order, so on Linux the link order and a few bytes of padding differ from it; the symbol set is the same,
 neither holds a local path, both reach the menu with the same log apart from addresses and timing, and two CMake builds
 of one source are the same bytes but for the build id. The stage-1 loader verifies with the same log as before.
+The Windows link passes `--no-insert-timestamp`: the PE time stamp is 0 and the checksum follows the bytes, so two
+links of one source give the same exe and the release archive holds the build's exe byte for byte.
 
 The CI workflow (`.github/workflows/build.yml`) builds through CMake in two jobs, with no game files and any warning a
 failure: Windows (MSYS2 mingw32: gangstar and template, release and dev) and Linux (a `debian:trixie` container, as
@@ -792,7 +794,7 @@ rather than reading the system's cursor beside raw motion, which is what the Win
 | File | Role |
 |---|---|
 | [`host/core/main.c`](../host/core/main.c) | `gmv_main`: address-space checks, load, patch, bind, verify; **runs the game by default** (no args = double-click), `--verify-only`/`--run-init`/`--run-main` for staged modes; `find_app`; passes the `.app` path to the bundle stub |
-| [`host/core/platform.h`](../host/core/platform.h), [`platform_win32.c`](../host/core/platform_win32.c), [`platform_linux.c`](../host/core/platform_linux.c) | What the loader asks of the system, and the entry point (`wmain`, `main`); `gmv_http_get` (WinHTTP, `curl`) and `gmv_spawn` for the update |
+| [`host/core/platform.h`](../host/core/platform.h), [`platform_win32.c`](../host/core/platform_win32.c), [`platform_linux.c`](../host/core/platform_linux.c) | What the loader asks of the system, and the entry point (`wmain`, `main`); `gmv_http_get` (WinHTTP, `curl`) and `gmv_spawn` for the update; `gmv_tool_start` starts `curl` and `ffmpeg` on Linux with their output on a pipe (item 53) |
 | [`host/core/config.c`](../host/core/config.c) | The settings file: loaded first thing in `gmv_main` (template written if missing); `gmv_getenv` = environment, then ini, then built-in default. The keys are the game's ([`settings.c`](../host/games/gangstar/settings.c)) |
 | [`host/core/macho.c`](../host/core/macho.c) | Read-only Mach-O parser + bind-opcode interpreter |
 | [`host/core/image.c`](../host/core/image.c) | Maps segments, runs the low range from its copy, applies & verifies patches |
@@ -818,12 +820,13 @@ rather than reading the system's cursor beside raw motion, which is what the Win
 | [`host/shims/shimsaudio.c`](../host/shims/shimsaudio.c) | Audio backend: a playback thread that pulls PCM from the game's captured CoreAudio render callback (`gmv_au_render_cb`) in 256-frame slices and queues it on an SDL3 stream (about 93 ms, as with `waveOut` before); also the intro movie's stream; level/underrun/lowest-queue diagnostics (`GMV_NO_AUDIO`) |
 | [`host/shims/shimsvideo.c`](../host/shims/shimsvideo.c) | The intro movie: `intro.mov` decoded with Media Foundation on Windows, by the system's `ffmpeg` on Linux |
 | [`host/shims/songdec.c`](../host/shims/songdec.c), [`songdec_impl.c`](../host/shims/songdec_impl.c) | The custom radio's own decoders for mp3, flac, wav and ogg (`gmv_song_*`), over the single files in [`host/vendor/`](../host/vendor/) |
-| [`host/shims/ffpipe_linux.c`](../host/shims/ffpipe_linux.c) | Linux: runs `ffmpeg` / `ffprobe` and reads their output through a pipe (`gmv_ff_start`, `gmv_ff_read`, `gmv_ff_stop`, `gmv_ff_output`) |
+| [`host/shims/ffpipe_linux.c`](../host/shims/ffpipe_linux.c) | Linux: runs `ffmpeg` / `ffprobe` and reads their output through a pipe (`gmv_ff_read`, `gmv_ff_stop`, `gmv_ff_output`; the start is `gmv_tool_start`) |
 | [`host/shims/compat.h`](../host/shims/compat.h), [`compat_linux.c`](../host/shims/compat_linux.c) | `windows.h` on Windows; on Linux the Win32 names the host uses, over pthreads, `clock_gettime`, `stat`, `mprotect` and `/proc/self/maps` |
 | [`host/shims/gl/`](../host/shims/gl/) | `gl_window.c` the pacer's settings; `gl_msaa.c` the screen framebuffer; `gl_context.c` the SDL window, GL context, pixel format, `NSOpenGLContext`; `gl_present.c` the frame present (`gmv_gl_swap`), the tick pacer, `PRECISE_WAIT`, `BACKGROUND_THROTTLE` and `SPIKE_MS`; `gl_gpu.c` `GPU_PROFILE`; `gl_draw.c` the draw wrappers and `TEXFIX`; `gl_arrays.c` the game's array state kept (`QUERY_FREE`); `gl_stream.c` `STREAM_VBO`; `gl_trace.c`, `gl_diag.c` diagnostics; `gl_bind.c` CGL stubs, the GL binding (`gmv_gl_resolve`) and the one GL loader (`gl_real`); `glshim.h` what they share with a game's render code |
 | [`host/games/gangstar/layout.h`](../host/games/gangstar/layout.h) | The fixed address-space layout, the names, the classes |
 | [`host/games/gangstar/game.c`](../host/games/gangstar/game.c), [`settings.c`](../host/games/gangstar/settings.c) | Gangstar's side of `game.h`; every key of `GangstarMV.ini` and the `ORIGINAL_MAC_EXPERIENCE` preset |
-| [`host/games/gangstar/patch/`](../host/games/gangstar/patch/) | Surgical patches to the game's own code and the hooks behind the fixes and enhancements, a file for each: `fix_*` (`fix_vertex.c` the movement crash, `fix_crash58.c` the null-delegate guard), `sync_*` the high tick rates, `pad_*`, `key_move.c`, `draw_distance.c`, `density.c`, `spawn_fade.c`, `mission_replay.c`, `lc_switch.c`, `tab*.c` the GAMEPATCH tab, `game_read.c` the game's memory, strings and script commands read without faulting, `diag_*` and `test_*` the diagnostics and test aids. `patch_common.c` writes to the game's code and `patch_apply.c` holds `gmv_apply_gamepatch`. Each patch no-ops unless the bytes match. `patch.h` is what they share |
+| [`host/games/gangstar/patch/`](../host/games/gangstar/patch/) | Surgical patches to the game's own code and the hooks behind the fixes and enhancements, a file for each: `fix_*` (`fix_vertex.c` the movement crash, `fix_crash58.c` the null-delegate guard, `fix_data_file.c` a missing data file named), `sync_*` the high tick rates, `pad_*`, `key_move.c`, `draw_distance.c`, `density.c`, `spawn_fade.c`, `mission_replay.c`, `lc_switch.c`, `tab*.c` the GAMEPATCH tab, `game_read.c` the game's memory, strings and script commands read without faulting, `diag_*` the diagnostics. `patch_common.c` writes to the game's code, with `tramp_new`, `tramp_orig` (the stolen bytes and the jump back) and `tramp_install` for the trampolines, and `patch_apply.c` holds `gmv_apply_gamepatch`. Each patch no-ops unless the bytes match. `hook.h` declares the code-writing calls, also for `features/`; `patch.h` is what the patches share. Each module keeps its own flags and a `*_out` call that resets them, which `mac_features_out` and `mac_hooks_out` run |
+| [`host/games/gangstar/testaid/`](../host/games/gangstar/testaid/) | The dev test aids `test_throw.c`, `test_chase.c`, `test_spawncar.c`, `test_solocar.c` and `test_menuloop.c` (`GMV_TEST_THROW`, `GMV_TEST_CHASE` and `GMV_TEST_BOAT`, `GMV_TEST_SPAWN_CAR`, `GMV_SOLO_CAR`, `GMV_MENU_LOOP_*`). Left out of a release build by the source filter in `CMakeLists.txt`; their calls are empty macros there |
 | [`host/games/gangstar/render/`](../host/games/gangstar/render/) | The effects, a file for each: `ao.c`, `bloom.c`, `bloom_glow.c`, `fog.c`, `fog_hybrid.c`, `aniso.c`, `water_reflections.c`, `vehicle_reflections.c`, `dynamic_shadows.c`, `sun_moon_glow.c`. `draw_hooks.c` says what happens around each draw, `present_hold.c` is `MENUFLASH_FIX`, `render.h` what they share |
 | [`host/games/gangstar/features/padicons.c`](../host/games/gangstar/features/padicons.c) | `PAD_ICONS`: recognises the menu's gamepad atlas (`splash_gamepad`, 4096×2048 DXT5) at its upload, keeps the blocks under its pictures, draws Xbox / PlayStation versions over them (distance-field shapes, letters from `render/text.c`, its own DXT5 encoder, mip levels 1-6 box-filtered) and swaps them in with `glCompressedTexSubImage2D` after a present when the pad kind changes |
 | [`host/games/gangstar/features/update.c`](../host/games/gangstar/features/update.c), [`update_archive.c`](../host/games/gangstar/features/update_archive.c) | The update: release check, download, SHA-256, zip and gzip tar reader with its own inflate, the file swap and the restart (item 50) |
@@ -963,7 +966,7 @@ takes the call site's built-in value, which for an enhancement is the Mac's (ite
 | `MISSION_REPLAY` | enhancement | Replay completed missions from the SERVICES menu. | off; its tab's hooks stay in, hidden, because the menu is built once at the start | `mission_replay.c` header |
 | `PAD_ICONS` | enhancement | The game's pad pictures show only where a button is, not its Xbox or PlayStation name. | off | `padicons.c` header |
 | `UC_CRUSHER` | enhancement (add-on from the player's own Urban Crime) | The Crusher truck parked by L.C.'s hotel after ON A LION HUNT. | off; with the add-on there its files are still read at the start, unused, so the switch needs no new start | `ucveh.c` header |
-| `SPAWN_FADE` | enhancement | Cars and people pop in and out on the Mac. | off | `spawn_fade.c` header |
+| `SPAWN_FADE` | enhancement | Cars and people pop in and out on the Mac. Only cars, motorbikes and people fade. | off | 51, `spawn_fade.c` header |
 | `STATIC_VBO` | speed-up | The Mac build sends every model to the graphics card on every draw. | on: same picture, about 10% of each frame back | 12 |
 | `MINIMAP_SHOPS` | enhancement | The game keeps the shops in the minimap's list but never draws them. | off | 17 |
 | `CUSTOM_RADIO` | enhancement | A sixth station with the player's own music. | off | 18 |
@@ -1403,6 +1406,32 @@ its source file's header comment.
       `art/art.webp`, cropped and deflated by `tools/embed_art.py` into the build folder and linked by
       `render/cover_art.S`; without it a pattern is drawn, and with it but without Python and Pillow CMake stops.
     - **Under the preset:** the same. The check is the port's own and changes nothing in the game.
+
+51. **Blasts that repeated for a second (`SPAWN_FADE`, port fault).** The world's removal call for a finished object
+    (0x1a93e8 -> 0x20ed0) goes through `gmv_sf_remove`, which kept every object for 1000 ms so it could fade out. A
+    grenade, molotov or rocket (categories 19, 20 and 18 of the table at 0x63e174) marks itself finished when it
+    blows up, but its update runs the blast for as long as the object exists: the sound, the area damage and the
+    effects. Held for the fade, one grenade started its blast sound (0xde) 17 times and one molotov (0xee) 23 times at
+    about 20 ticks/s, and more at higher rates. The copies start at the same place within a second, so their sum
+    reached full scale and clipped. The game's mixer sums in 32 bits and saturates, so it was not at fault.
+    `gmv_sf_remove` now fades out only cars, motorbikes and people (categories 3, 4 and 8, `sf_fades`), and the
+    spawner's fade-in takes the same three; everything else, the three projectiles included, comes and goes at once,
+    and each blast starts its sound once, as with `SPAWN_FADE=0`. Not in the Mac's code and never present under the
+    preset. Dev aid: `GMV_TEST_THROW=<rounds>`, which passes when each kind blasts at least once and no more often
+    than it was thrown (one press can throw two or three; the rocket round aims 4 s and reports 12 s after the press).
+52. **A missing data file crashed the game (no key).** The file loader 0x53d1e0 calls `createAndOpenFile` and reads
+    through the result at 0x53d206 without a check, so a missing or unreadable `_packMac` file ended in a fault at
+    address 0. At 0x53d204 `fix_data_file.c` tests the result: a NULL is logged as `[data]` with the name, the system's
+    reason and the path, and stops the game with a message (`gmv_fatal`, code 1). When the last failed open was
+    another file, the reason reads "reason unknown". A fault of the game itself, which a complete copy never reaches.
+    The same under the preset, since the only other outcome is the crash.
+53. **Tools started from Steam on Linux (no key).** Steam gives the games it starts an `LD_LIBRARY_PATH` with
+    libraries of its own and an `LD_PRELOAD`. `curl` and `ffmpeg` inherited both, and with a foreign `libcurl` the
+    update check got no answer. `gmv_tool_start` (`platform_linux.c`) gives each spawn its own list, the environment
+    without the two, and the game's `environ` is left as it is. The game restarted after an update keeps the full
+    environment. `gmv_http_get` read curl's code with `atoi`, which
+    under `_GNU_SOURCE` became glibc 2.38's `__isoc23_strtol`, so the V1.0.2 program needed 2.38 against the 2.35 in
+    the README. It reads the digits itself, and the release program needs 2.35.
 
 ## Diagnostics
 

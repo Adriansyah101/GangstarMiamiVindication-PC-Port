@@ -37,7 +37,7 @@ static void fe_site_bytes(unsigned char *b)
 int fade_edge_set(int on)
 {
     if (!fe_stub) {
-        unsigned char *s = VirtualAlloc(NULL, 64, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+        unsigned char *s = tramp_new(64);
         if (!s)
             return -2;
         size_t o = 0;

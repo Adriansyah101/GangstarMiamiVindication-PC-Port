@@ -17,6 +17,11 @@ void cs_btn_visible(void *fx, int on)
 
 const uint32_t cs_hide_sites[] = { 0x000ce020u, 0x000ce34cu };
 volatile int g_cs_on, g_cs_hooked;
+
+void cutscene_keys_out(void)
+{
+    g_cs_hooked = 0;
+}
 volatile int g_cs_line;
 volatile int g_cs_skip, g_cs_next;
 

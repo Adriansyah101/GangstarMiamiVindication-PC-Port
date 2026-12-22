@@ -1,4 +1,4 @@
-GangstarMV PC Port V1.0.2 - what has been fixed and added
+GangstarMV PC Port V1.0.3 - what has been fixed and added
 ================================================================
 
 Every item below is a key in GangstarMV.ini. The fixes are on by default, and setting one to 0
@@ -340,7 +340,8 @@ SHADOW_QUALITY=auto    How fine the dynamic shadows are. 2 (HIGH) = a 2048 x 204
 
 SPAWN_FADE=1           The cars and pedestrians that come and go around you fade in and out over
                        about a second instead of popping. Also on the GAMEPATCH tab (FADE IN
-                       TRAFFIC).
+                       TRAFFIC). Grenades, molotovs and rockets do not fade: each is gone when it
+                       blows up, so its blast plays once. (notes item 51)
 
 DRAW_DISTANCE          1-4: draws the city up to 4 times as far as the Mac's 450 m / 900 m.
                        Traffic and pedestrians still come and go as on the Mac. The collision
@@ -580,8 +581,19 @@ LATER          Closes the window until the next start.
 
 The window scrolls with the mouse wheel, the arrow keys, Page Up/Down or the D-pad; Left/Right,
 Tab or the D-pad pick a button, Enter, Space or A presses it, and Esc or B presses LATER (CANCEL
-during the download). On Linux the check and the download run curl; without curl the log says so
-and no update is offered.
+during the download). On Linux the check and the download run curl, with the system's libraries
+even when Steam starts the game; without curl the log says so and no update is offered.
+
+
+MISSING GAME FILES
+------------------
+
+Not a key: always on, with ORIGINAL_MAC_EXPERIENCE=1 too.
+
+When one of the game's data files (GangstarMV.app/Contents/Resources/_packMac) is missing or cannot
+be read, a message names it and says why, and the same line is in cache/GangstarMV.log. The game
+itself does not check, and crashed there. Copy the whole GangstarMV.app folder again. (notes item
+52)
 
 
 THE LOG AND YOUR PRIVACY

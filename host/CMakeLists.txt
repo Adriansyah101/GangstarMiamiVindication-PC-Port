@@ -84,7 +84,7 @@ file(GLOB src CONFIGURE_DEPENDS
 file(GLOB_RECURSE game_src CONFIGURE_DEPENDS "${here}/${gdir}/*.c" "${here}/${gdir}/*.S")
 list(APPEND src ${game_src})
 if(GMV_BUILD STREQUAL "release")
-    list(FILTER src EXCLUDE REGEX "/(loadprof|perf_probes)\\.c$")
+    list(FILTER src EXCLUDE REGEX "/(loadprof|perf_probes)\\.c$|/testaid/")
 endif()
 list(SORT src CASE INSENSITIVE)
 
@@ -138,7 +138,7 @@ if(WIN32)
     endif()
     target_link_options(host PRIVATE -municode -static -O2 -T "${here}/core/gmv.ld"
         -Wl,--image-base,0x10000 -Wl,--disable-dynamicbase -Wl,--disable-reloc-section
-        -Wl,--large-address-aware -Wl,--nxcompat)
+        -Wl,--large-address-aware -Wl,--nxcompat -Wl,--no-insert-timestamp)
     target_link_libraries(host PRIVATE "${sdl}/lib/libSDL3.dll.a" opengl32 gdi32 winmm
                                        mfplat mfreadwrite mfuuid ole32 winhttp)
     if(icon)

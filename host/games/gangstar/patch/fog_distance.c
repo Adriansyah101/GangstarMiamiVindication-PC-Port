@@ -23,12 +23,18 @@
 
 float g_fog_world_far;
 float g_fog_clip;
-float sky_k = 1;
+static float sky_k = 1;
 float g_cam_z;
 
 int g_fog_all, g_sky_draw, g_cp_draw;
 static int fog_mode = -1;
-int fog_sky_wrapped;
+static int fog_sky_wrapped;
+
+void fog_out(void)
+{
+    fog_sky_wrapped = g_fog_all = 0;
+    sky_k = 0;
+}
 
 int gmv_fog_mode(void)
 {
@@ -168,12 +174,9 @@ void apply_sky_horizon(void)
     }
     static unsigned char *tr;
     if (!tr)
-        tr = VirtualAlloc(NULL, 64, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
-    if (!tr) {
-        gmv_log("[gamepatch] VirtualAlloc for the skybox height failed (%lu); the skyline stays at sea level\n",
-                GetLastError());
+        tr = tramp_new(64);
+    if (!tr)
         return;
-    }
     size_t o = 0;
     static const unsigned char load[5] = { 0xf3, 0x0f, 0x10, 0x40, 0x08 };     /* 8(%eax),%xmm0 */
     memcpy(tr + o, load, 5), o += 5;

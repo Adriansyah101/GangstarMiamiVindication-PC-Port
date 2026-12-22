@@ -10,7 +10,6 @@
 #include "gangstar.h"
 #include "patch.h"
 
-#if GMV_DEV
 /* 0x1b5b52 0x949ad8 0xd080e 0x32d98 0x3244c 0xc897a */
 #define ML_UNLOCK_SLOT 0x006553e8u
 #define ML_UNLOCK_FN   0x000d080eu
@@ -270,7 +269,3 @@ void apply_menu_loop(void)
     gmv_log("[menuloop] test aid: the main menu shows only its scene %d (script %d)%s\n", n, g_ml_idx,
             g_ml_cam ? ", with the camera behind a walker (F9 = next walker)" : "");
 }
-#else
-void gmv_menu_loop_tick(void) {}
-void apply_menu_loop(void) {}
-#endif

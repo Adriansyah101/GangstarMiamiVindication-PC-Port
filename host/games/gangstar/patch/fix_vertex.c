@@ -207,7 +207,7 @@ static void hook_baker_maker(uint32_t fn)
         gmv_log("[gamepatch] fn 0x%08x not the expected bytes; baker log skipped\n", fn);
         return;
     }
-    unsigned char *tr = VirtualAlloc(NULL, 64, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+    unsigned char *tr = tramp_new(64);
     if (!tr)
         return;
     size_t o = 0;
@@ -219,10 +219,7 @@ static void hook_baker_maker(uint32_t fn)
     tr[o++] = 0xff; tr[o++] = 0xd0;                                 /* call eax */
     tr[o++] = 0x83; tr[o++] = 0xc4; tr[o++] = 0x08;                 /* add esp,8 */
     tr[o++] = 0x61;
-    memcpy(tr + o, expect, sizeof expect); o += sizeof expect;
-    emit_jmp(tr, &o, fn + sizeof expect);
-    FlushInstructionCache(GetCurrentProcess(), tr, o);
-    if (!patch_jmp(fn, tr, 6))
+    if (!tramp_install(fn, tr, o, sizeof expect))
         gmv_log("[gamepatch] write at 0x%08x failed (%lu); baker log skipped\n", fn, GetLastError());
 }
 
@@ -249,11 +246,9 @@ void apply_vtxfix(void)
         return;
     }
 
-    unsigned char *tr = VirtualAlloc(NULL, 128, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
-    if (!tr) {
-        gmv_log("[gamepatch] VirtualAlloc for trampoline failed (%lu); vertex fix skipped\n", GetLastError());
+    unsigned char *tr = tramp_new(128);
+    if (!tr)
         return;
-    }
 
     /* al,0xff L_A cl,0xff L_B VTX_CONT */
     size_t o = 0;

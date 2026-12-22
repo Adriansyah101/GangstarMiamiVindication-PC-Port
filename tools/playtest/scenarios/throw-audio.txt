@@ -1,0 +1,19 @@
+# Grenade, molotov and rocket from CONTINUE (TEST_THROW), SPAWN_FADE=1: each blast sound starts at least once, never more often than thrown
+dev
+ini FULLSCREEN=0
+ini SCREEN_WIDTH=1280
+ini SCREEN_HEIGHT=720
+ini SHORT_WARNING=1
+ini NO_INTRO=1
+ini SPAWN_FADE=1
+env GMV_TEST_THROW=2
+save Gangstar2.sav
+wait 8
+key SPACE
+wait 12
+click 0.13 0.39
+waitlog ^\[throw\] done$ 120
+expectlog ^\[throw\] grenade: .* PASS$
+expectlog ^\[throw\] molotov: .* PASS$
+expectlog ^\[throw\] rocket: .* PASS$
+nolog ^\[throw\] .* FAIL

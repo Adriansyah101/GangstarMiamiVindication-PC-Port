@@ -34,18 +34,15 @@ void apply_frametick_probe(void)
         gmv_log("[gamepatch] frameloop 0x%08x not the expected bytes; probe skipped\n", FRAMELOOP_FUNC);
         return;
     }
-    unsigned char *tr = VirtualAlloc(NULL, 128, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
-    if (!tr) return;
+    unsigned char *tr = tramp_new(128);
+    if (!tr)
+        return;
     size_t o = 0;
     tr[o++] = 0xff; tr[o++] = 0x74; tr[o++] = 0x24; tr[o++] = 0x04;  /* push dword [esp+4] */
     tr[o++] = 0xb8; { uint32_t fnp = (uint32_t)(uintptr_t)&gmv_frametick_log; memcpy(tr + o, &fnp, 4); o += 4; }
     tr[o++] = 0xff; tr[o++] = 0xd0;                                 /* call eax */
     tr[o++] = 0x83; tr[o++] = 0xc4; tr[o++] = 0x04;                 /* add esp,4 */
-    tr[o++] = 0x55; tr[o++] = 0x89; tr[o++] = 0xe5; tr[o++] = 0x53; /* push ebp; mov; push ebx */
-    tr[o++] = 0x83; tr[o++] = 0xec; tr[o++] = 0x14;                 /* sub esp,0x14 */
-    emit_jmp_abs(tr, &o, FRAMELOOP_FUNC + 7);
-    FlushInstructionCache(GetCurrentProcess(), tr, o);
-    if (!patch_jmp(FRAMELOOP_FUNC, tr, 7)) {
+    if (!tramp_install(FRAMELOOP_FUNC, tr, o, sizeof expect)) {
         gmv_log("[gamepatch] write at 0x%08x failed (%lu); frametick probe skipped\n", FRAMELOOP_FUNC, GetLastError());
         return;
     }

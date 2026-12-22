@@ -9,7 +9,7 @@
 #define GMV_DEV 1
 #endif
 
-#define GMV_VERSION "V1.0.2"
+#define GMV_VERSION "V1.0.3"
 
 void log_open(const char *path);
 void log_discard(void);

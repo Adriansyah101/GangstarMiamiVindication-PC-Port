@@ -38,8 +38,9 @@ void apply_fade_trace(void)
         gmv_log("[gamepatch] fn 0x%08x not the expected bytes; fade trace skipped\n", FADE_FUNC);
         return;
     }
-    unsigned char *tr = VirtualAlloc(NULL, 128, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
-    if (!tr) return;
+    unsigned char *tr = tramp_new(128);
+    if (!tr)
+        return;
     /* [esp]=ret [esp+4]=driver [esp+8]=color [esp+0xc]=rect* */
     size_t o = 0;
     tr[o++] = 0xff; tr[o++] = 0x74; tr[o++] = 0x24; tr[o++] = 0x0c;  /* push dword [esp+0xc] */
@@ -48,11 +49,7 @@ void apply_fade_trace(void)
     tr[o++] = 0xb8; { uint32_t fnp = (uint32_t)(uintptr_t)&gmv_fade_log; memcpy(tr + o, &fnp, 4); o += 4; }
     tr[o++] = 0xff; tr[o++] = 0xd0;                                 /* call eax */
     tr[o++] = 0x83; tr[o++] = 0xc4; tr[o++] = 0x0c;                 /* add esp,0xc */
-    tr[o++] = 0x55; tr[o++] = 0x89; tr[o++] = 0xe5;                 /* push ebp; mov ebp,esp */
-    tr[o++] = 0x57; tr[o++] = 0x56; tr[o++] = 0x53;                 /* push edi; push esi; push ebx */
-    emit_jmp_abs(tr, &o, FADE_FUNC + 6);
-    FlushInstructionCache(GetCurrentProcess(), tr, o);
-    if (!patch_jmp(FADE_FUNC, tr, 6)) {
+    if (!tramp_install(FADE_FUNC, tr, o, sizeof expect)) {
         gmv_log("[gamepatch] write at 0x%08x failed (%lu); fade trace skipped\n", FADE_FUNC, GetLastError());
         return;
     }
@@ -87,8 +84,9 @@ static void hook_cine_update(uint32_t fn, uint32_t which, void *cb)
         gmv_log("[gamepatch] fn 0x%08x not the expected bytes; trace hook skipped\n", fn);
         return;
     }
-    unsigned char *tr = VirtualAlloc(NULL, 128, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
-    if (!tr) return;
+    unsigned char *tr = tramp_new(128);
+    if (!tr)
+        return;
     /* [esp]=ret [esp+4] [esp+8]=dt */
     size_t o = 0;
     tr[o++] = 0xff; tr[o++] = 0x74; tr[o++] = 0x24; tr[o++] = 0x08;  /* push dword [esp+8] */
@@ -98,10 +96,7 @@ static void hook_cine_update(uint32_t fn, uint32_t which, void *cb)
     tr[o++] = 0xb8; { uint32_t fnp = (uint32_t)(uintptr_t)cb; memcpy(tr + o, &fnp, 4); o += 4; }
     tr[o++] = 0xff; tr[o++] = 0xd0;                                 /* call eax */
     tr[o++] = 0x83; tr[o++] = 0xc4; tr[o++] = 0x10;                 /* add esp,0x10 */
-    memcpy(tr + o, expect, sizeof expect); o += sizeof expect;
-    emit_jmp_abs(tr, &o, fn + 6);
-    FlushInstructionCache(GetCurrentProcess(), tr, o);
-    if (!patch_jmp(fn, tr, 6)) {
+    if (!tramp_install(fn, tr, o, sizeof expect)) {
         gmv_log("[gamepatch] write at 0x%08x failed (%lu); trace hook skipped\n", fn, GetLastError());
         return;
     }

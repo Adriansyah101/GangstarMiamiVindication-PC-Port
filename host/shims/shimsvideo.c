@@ -564,7 +564,7 @@ void gmv_intro_play(void)
                            "-pix_fmt", "bgra", "-r", rate, "pipe:1", NULL};
     const char *aargs[] = {"ffmpeg", "-nostdin", "-v", "error", "-i", path, "-map", "0:a:0", "-vn", "-f", "s16le",
                            "-ac", "2", "-ar", "48000", "pipe:1", NULL};
-    int vfd, afd = -1, vpid = gmv_ff_start(vargs, &vfd), apid = -1;
+    int vfd, afd = -1, vpid = gmv_tool_start(vargs, &vfd), apid = -1;
     if (vpid < 0) {
         gmv_log("[intro] ffmpeg did not start (%s); skipping\n", strerror(errno));
         return;
@@ -572,7 +572,7 @@ void gmv_intro_play(void)
     g_snd = gmv_snd_open(INTRO_RATE, 2, 16);
     g_snd_ahead = INTRO_RATE * 4;
     if (g_snd)
-        apid = gmv_ff_start(aargs, &afd);
+        apid = gmv_tool_start(aargs, &afd);
     if (apid < 0) {
         audio_close();
         gmv_log("[intro] no audio stream; playing silent\n");

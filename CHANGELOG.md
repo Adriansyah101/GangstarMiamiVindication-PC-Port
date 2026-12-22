@@ -29,7 +29,7 @@ detail. What changed in each release is in [`PATCHNOTES.md`](PATCHNOTES.md).
   log names it.
 - **Fault handling.** Every run is guarded, so a crash is reported instead of the game silently disappearing:
   - When the game or the port cannot go on, a message box says why and points to the log. This covers a window or
-    OpenGL that cannot be started.
+    OpenGL that cannot be started, and a data file of the game that is missing or cannot be read.
   - After a crash, `cache/GangstarMV.dmp` records the state of the port's threads: a minidump on Windows, a core file
     on Linux. The log's hidden folders and environment values are blanked in it.
 - **Settings file.** On the first run, `savegame/GangstarMV.ini` is written with every key and a description of each.
@@ -163,6 +163,10 @@ detail. What changed in each release is in [`PATCHNOTES.md`](PATCHNOTES.md).
   enhancement and add-on.
 - **Runtime dependencies.** 32-bit SDL3 and GL. `ffmpeg` is used for the intro and the custom radio's m4a, aac and
   wma, and FreeType for the pad pictures' letters.
+- **Under Steam.** `curl` and `ffmpeg` start without Steam's `LD_LIBRARY_PATH` and `LD_PRELOAD`, so they load the
+  system's own libraries.
+- **glibc.** The release program needs glibc 2.35. The update check reads curl's HTTP code digit by digit: `atoi`
+  under `_GNU_SOURCE` became glibc 2.38's `__isoc23_strtol`.
 - **Icon.** As on Windows, the game's icon is built into the program when `app.ico` is there at compile time; nothing
   is loaded from a separate file at run time. The source holds no icon, so a program built from it has none.
 
@@ -288,6 +292,8 @@ detail. What changed in each release is in [`PATCHNOTES.md`](PATCHNOTES.md).
   - `2` (IPHONE) draws the glow as the iPhone did.
   - `1` (ENHANCED) hides the glow behind buildings with a soft edge.
 - **`SPAWN_FADE`.** Cars and pedestrians fade in and out instead of popping.
+  - Grenades, molotovs and rockets are removed at once. Their update sets the blast off for as long as they exist, so a
+    projectile held for the fade would explode on every tick.
 - **`DRAW_DISTANCE`** (1 to 4). Draws the city up to four times as far as the Mac. The collision tables grow with it.
 - **`FOG_MODE`.**
   - `0`: the game's own fog.

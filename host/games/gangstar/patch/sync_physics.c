@@ -25,7 +25,7 @@
 #define ROTOR_FN       0x00129594u
 
 static float g_phys_step, g_phys_negstep;
-int g_phys_on;
+static int g_phys_on;
 static uint32_t g_phys_frames, g_rotor_frame;
 static float g_rotor_phase, g_rotor_acc = -1.0f;
 static int g_rotor_open = 1;
@@ -80,7 +80,7 @@ static float g_grip_scale;
 #define KICK_SITE 0x00106d36u   /* mulss xmm1,[edx+0x4eec8d] */
 static float g_kick_scale = 1.0f;
 
-int kick_tried, grip_tried;
+static int kick_tried, grip_tried;
 
 static void kick_install(void)
 {
@@ -93,11 +93,9 @@ static void kick_install(void)
                 KICK_SITE);
         return;
     }
-    unsigned char *st = VirtualAlloc(NULL, 32, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
-    if (!st) {
-        gmv_log("[gamepatch] VirtualAlloc for the bike lean stub failed (%lu)\n", GetLastError());
+    unsigned char *st = tramp_new(32);
+    if (!st)
         return;
-    }
     size_t o = 0;
     memcpy(st, expect, 8);                                          /* mulss xmm1,[edx+K] */
     o = 8;
@@ -128,11 +126,9 @@ static void grip_scale_in(double ms)
                     "(steering will be sharper than the original)\n", grip_sites[i]);
             return;
         }
-    unsigned char *st = VirtualAlloc(NULL, NGRIP * 24, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
-    if (!st) {
-        gmv_log("[gamepatch] VirtualAlloc for grip stubs failed (%lu); grip scaling skipped\n", GetLastError());
+    unsigned char *st = tramp_new(NGRIP * 24);
+    if (!st)
         return;
-    }
     size_t o = 0;
     for (size_t i = 0; i < NGRIP; i++) {
         unsigned char *stub = st + o;
@@ -180,11 +176,9 @@ static int phys_install(double ms)
         return 0;
     }
 
-    unsigned char *tr = VirtualAlloc(NULL, 64, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
-    if (!tr) {
-        gmv_log("[gamepatch] VirtualAlloc for trampoline failed (%lu); physics sync skipped\n", GetLastError());
+    unsigned char *tr = tramp_new(64);
+    if (!tr)
         return 0;
-    }
     g_phys_step = (float)(ms / 1000.0);
     g_phys_negstep = -g_phys_step;
 
@@ -226,7 +220,12 @@ static int phys_install(double ms)
     return 1;
 }
 
-int phys_installed;
+static int phys_installed;
+
+void physics_sync_out(void)
+{
+    phys_installed = g_phys_on = kick_tried = grip_tried = 0;
+}
 
 static int phys_install_undoable(double ms)
 {

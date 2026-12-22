@@ -13,7 +13,12 @@ static const uint32_t ssf_site[10] = {
     0x000f6b33u, 0x0016471fu, 0x001648d6u, 0x00164a0bu, 0x00164bd6u,
 };
 #define SSF_WRITE_FN  0x00098148u
-volatile int g_ssf_on, g_ssf_ok;
+static volatile int g_ssf_on, g_ssf_ok;
+
+void switch_save_fix_out(void)
+{
+    g_ssf_ok = 0;
+}
 static const unsigned ssf_field[4] = { 0x754, 0x580, 0x75c, 0x7f4 };
 
 int ssf_set(int on)

@@ -41,7 +41,12 @@ static uint32_t gmv_ai_prop(uint32_t ch, uint32_t id)
     return ((as_prop_fn)(uintptr_t)AS_PROP_FN)(ch, id);
 }
 
-int as_installed;
+static int as_installed;
+
+void ai_sync_out(void)
+{
+    as_installed = g_as_on = 0;
+}
 
 static void ai_sync_in(double ms)
 {

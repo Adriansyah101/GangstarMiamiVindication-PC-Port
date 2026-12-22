@@ -7,6 +7,7 @@
 #include "log.h"
 #include "shims.h"
 #include "gangstar.h"
+#include "hook.h"
 
 #define HB_REFRESH 0x0017e870u
 #define HB_SET     0x0017e98cu
@@ -329,7 +330,7 @@ void gmv_apply_hudbars(void)
         g_verify = gmv_env_on(v);
     }
     if (bars) {
-        if (!code_jmp(HB_REFRESH, (void *)hb_refresh) || !code_jmp(HB_SET, (void *)hb_set)) {
+        if (!patch_jmp(HB_REFRESH, (void *)hb_refresh, 5) || !patch_jmp(HB_SET, (void *)hb_set, 5)) {
             gmv_log("[hudbars] write failed (%lu); bars skipped\n", GetLastError());
         } else {
             g_on = 1;
@@ -337,7 +338,7 @@ void gmv_apply_hudbars(void)
         }
     }
     if (stars) {
-        if (!code_jmp(PS_REFRESH, (void *)ps_refresh)) {
+        if (!patch_jmp(PS_REFRESH, (void *)ps_refresh, 5)) {
             gmv_log("[hudbars] write failed (%lu); stars skipped\n", GetLastError());
         } else {
             g_son = 1;

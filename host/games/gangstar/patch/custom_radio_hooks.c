@@ -15,7 +15,12 @@
 
 static const uint32_t cr_pick_sites[] = { 0x000601cdu, 0x000605bau };
 static uint32_t g_cr_pick_next;      /* 0x5f3e8 */
-int g_cr_hooked, g_cr_on;
+static int g_cr_hooked, g_cr_on;
+
+void custom_radio_out(void)
+{
+    g_cr_hooked = 0;
+}
 int g_cr_row_want, g_cr_row;
 
 /* [mm+0x270] */

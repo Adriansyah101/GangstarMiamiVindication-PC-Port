@@ -28,7 +28,7 @@ static void ma_note(uint32_t va, size_t n)
 }
 #endif
 
-int patch_bytes(uint32_t va, const unsigned char *buf, size_t n)
+int patch_bytes(uint32_t va, const void *buf, size_t n)
 {
     DWORD old;
     void *p = (void *)(uintptr_t)va;
@@ -70,17 +70,6 @@ void emit_jmp(unsigned char *tr, size_t *o, uint32_t dst)
     *o += 4;
 }
 
-void emit_jmp_abs(unsigned char *tr, size_t *o, uint32_t dst)
-{
-    uint32_t slot = (uint32_t)(uintptr_t)(tr + *o + 6);
-    tr[(*o)++] = 0xff;
-    tr[(*o)++] = 0x25;
-    memcpy(tr + *o, &slot, 4);
-    *o += 4;
-    memcpy(tr + *o, &dst, 4);
-    *o += 4;
-}
-
 int patch_jmp(uint32_t site, const void *to, size_t len)
 {
     unsigned char code[16];
@@ -99,30 +88,27 @@ int patch_call(uint32_t site, const void *to)
     return patch_bytes(site + 1, (const unsigned char *)&rel, 4);
 }
 
-int code_write(uint32_t va, const void *buf, size_t n)
+unsigned char *tramp_new(size_t n)
 {
-    DWORD old;
-    void *p = (void *)(uintptr_t)va;
-    if (!VirtualProtect(p, n, PAGE_EXECUTE_READWRITE, &old))
-        return 0;
-    memcpy(p, buf, n);
-    VirtualProtect(p, n, old, &old);
-    FlushInstructionCache(GetCurrentProcess(), p, n);
-    return 1;
+    unsigned char *tr = VirtualAlloc(NULL, n, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+    if (!tr)
+        gmv_log("[gamepatch] VirtualAlloc of %u bytes for a trampoline failed (%lu)\n", (unsigned)n, GetLastError());
+    return tr;
 }
 
-int code_jmp(uint32_t site, const void *to)
+size_t tramp_orig(unsigned char *at, uint32_t fn, size_t stolen)
 {
-    unsigned char code[5] = { 0xe9 };
-    int32_t rel = (int32_t)((uint32_t)(uintptr_t)to - (site + 5));
-    memcpy(code + 1, &rel, 4);
-    return code_write(site, code, sizeof code);
+    size_t o = stolen;
+    memcpy(at, (const void *)(uintptr_t)fn, stolen);
+    emit_jmp(at, &o, fn + (uint32_t)stolen);
+    return o;
 }
 
-int code_call(uint32_t site, const void *to)
+int tramp_install(uint32_t site, unsigned char *tr, size_t o, size_t stolen)
 {
-    int32_t rel = (int32_t)((uint32_t)(uintptr_t)to - (site + 5));
-    return code_write(site + 1, &rel, 4);
+    o += tramp_orig(tr + o, site, stolen);
+    FlushInstructionCache(GetCurrentProcess(), tr, o);
+    return patch_jmp(site, tr, stolen);
 }
 
 uint32_t code_call_target(uint32_t site)

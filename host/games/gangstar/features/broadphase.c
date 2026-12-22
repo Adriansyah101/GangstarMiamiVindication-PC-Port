@@ -7,6 +7,7 @@
 #include "log.h"
 #include "shims.h"
 #include "gangstar.h"
+#include "hook.h"
 
 #define BP_CALLSITE   0x001c1a1bu   /* call 0x1b92f0 */
 #define BP_QUERY_AABB 0x001b92f0u
@@ -558,7 +559,7 @@ void gmv_broadphase_report(double seconds)
 
 static int bp_aim(uint32_t at, void *fn)
 {
-    if (code_call(at, fn))
+    if (patch_call(at, fn))
         return 1;
     gmv_log("[broadphase] write at 0x%08x failed (%lu)\n", at, GetLastError());
     return 0;

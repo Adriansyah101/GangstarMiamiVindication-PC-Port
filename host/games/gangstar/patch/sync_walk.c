@@ -17,7 +17,8 @@ typedef uint32_t (*ws_ray_fn)(uint32_t, float *, float *, int, int, int, float *
 static struct { uint32_t ch; uint32_t res; float dest[3], hit[3], steer[3]; double due, seen; } g_ws[WS_SLOTS];
 double g_ws_tick;
 double g_ws_qpf;
-int g_ws_on, g_as_on;
+static int g_ws_on;
+int g_as_on;
 
 double ws_now_ms(void)
 {
@@ -72,7 +73,12 @@ static uint32_t gmv_walk_ray(uint32_t ch, float *from, float *dir, int a4, int a
     return res;
 }
 
-int ws_installed;
+static int ws_installed;
+
+void walk_sync_out(void)
+{
+    ws_installed = g_ws_on = 0;
+}
 
 static void walk_sync_in(double ms)
 {

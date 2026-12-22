@@ -127,7 +127,7 @@ void gmv_fnd_set_bundle_path(const char *path);
 int gmv_in_bundle(const char *path);
 
 #ifndef _WIN32
-int gmv_ff_start(const char *const *argv, int *fd);
+int gmv_tool_start(const char *const *argv, int *fd);
 size_t gmv_ff_read(int fd, void *buf, size_t n);
 int gmv_ff_stop(int pid, int fd);
 char *gmv_ff_output(const char *const *argv);

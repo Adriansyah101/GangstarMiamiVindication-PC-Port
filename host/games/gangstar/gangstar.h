@@ -34,9 +34,17 @@ int gmv_bp_grow(void *bp, uint32_t proxies, uint32_t pairs);
 int gmv_bp_shrink(void *bp, uint32_t proxies, uint32_t pairs);
 void gmv_b2_world_new(void);
 void gmv_pool_tick(void);
+#if GMV_DEV
 void gmv_menu_loop_tick(void);
 void gmv_test_spawn_car_tick(void);
 void gmv_test_chase_tick(void);
+void gmv_test_throw_tick(void);
+#else
+#define gmv_menu_loop_tick() ((void)0)
+#define gmv_test_spawn_car_tick() ((void)0)
+#define gmv_test_chase_tick() ((void)0)
+#define gmv_test_throw_tick() ((void)0)
+#endif
 
 void gmv_apply_broadphase(void);
 void gmv_broadphase_report(double seconds);
@@ -92,10 +100,5 @@ void gmv_billboard_probe(void);              /* PERF_PROFILE 0x131f1e */
 #define gmv_b2step_probe() ((void)0)
 #define gmv_billboard_probe() ((void)0)
 #endif
-
-int code_write(uint32_t va, const void *buf, size_t n);
-int code_jmp(uint32_t site, const void *to);
-int code_call(uint32_t site, const void *to);
-uint32_t code_call_target(uint32_t site);
 
 #endif

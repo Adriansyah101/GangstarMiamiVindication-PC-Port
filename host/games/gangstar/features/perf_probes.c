@@ -7,6 +7,7 @@
 #include "log.h"
 #include "shims.h"
 #include "gangstar.h"
+#include "hook.h"
 
 #if GMV_DEV
 double ms_of(long long q);
@@ -123,7 +124,7 @@ void gmv_uifind_probe(void)
         }
     }
     for (int i = 0; i < 2; i++)
-        code_call(uf_sites[i], (void *)&uf_search);
+        patch_call(uf_sites[i], (void *)&uf_search);
     gmv_log("[perf] ui find probe on (0x2fd183, 0x2fd1b1)\n");
 }
 
@@ -305,7 +306,7 @@ void gmv_b2step_probe(void)
         }
     }
     for (int i = 0; i < B2P_N; i++)
-        code_call(b2p_sites[i].site, fns[i]);
+        patch_call(b2p_sites[i].site, fns[i]);
     gmv_log("[perf] box2d step probe on (collide, solve, islands, shape syncs, commit, TOI)\n");
 }
 
@@ -395,7 +396,7 @@ void gmv_billboard_probe(void)
         }
     }
     for (int i = 0; i < BBP_N; i++)
-        code_call(bbp_sites[i].site, fns[i]);
+        patch_call(bbp_sites[i].site, fns[i]);
     gmv_log("[perf] billboard probe on (0x1315da, 0x13223a, 0x1323eb); flag 0x641111 = %u\n",
             *(const unsigned char *)(uintptr_t)0x641111u);
 }

@@ -8,6 +8,7 @@
 #include "log.h"
 #include "shims.h"
 #include "gangstar.h"
+#include "hook.h"
 #include "glshim.h"
 
 static const uint32_t vs_skip[] = {0x468f82u, 0x315f7au, 0x3162b6u, 0x316854u, 0x469f4fu};
@@ -487,18 +488,12 @@ void gmv_vbostatic_install(void)
         gmv_log("[vbostatic] the buffer code is not as expected; skipped\n");
         return;
     }
-    unsigned char *tr = VirtualAlloc(NULL, 4096, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+    unsigned char *tr = tramp_new(4096);
     if (!tr)
         return;
-    memcpy(tr, vs_map_pro, sizeof vs_map_pro);
-    tr[7] = 0xe9;
-    int32_t r = (int32_t)(VS_MAP + 7 - (uint32_t)(uintptr_t)(tr + 12));
-    memcpy(tr + 8, &r, 4);
     unsigned char *ts = tr + 16;
-    memcpy(ts, vs_set_pro, sizeof vs_set_pro);
-    ts[6] = 0xe9;
-    r = (int32_t)(VS_SETDATA + 6 - (uint32_t)(uintptr_t)(ts + 11));
-    memcpy(ts + 7, &r, 4);
+    tramp_orig(tr, VS_MAP, sizeof vs_map_pro);
+    tramp_orig(ts, VS_SETDATA, sizeof vs_set_pro);
     FlushInstructionCache(GetCurrentProcess(), tr, 4096);
     g_map = (map_fn)(void *)tr;
     g_setdata = (setdata_fn)(void *)ts;
@@ -507,9 +502,9 @@ void gmv_vbostatic_install(void)
     g_bind = (bind_fn)(uintptr_t)vt[3];
     uint32_t bnd = (uint32_t)(uintptr_t)vs_bind;
     uint32_t d[2] = {(uint32_t)(uintptr_t)vs_dtor0, (uint32_t)(uintptr_t)vs_dtor1};
-    if (!code_write(VS_VTBL, d, sizeof d) || !code_write(VS_VTBL + 12, &bnd, 4) ||
-        !code_jmp(VS_MAP, (void *)vs_map) || !code_jmp(VS_SETDATA, (void *)vs_setdata) ||
-        !code_call(VS_CTOR_SITE, (void *)vs_ctor)) {
+    if (!patch_bytes(VS_VTBL, d, sizeof d) || !patch_bytes(VS_VTBL + 12, &bnd, 4) ||
+        !patch_jmp(VS_MAP, (void *)vs_map, 5) || !patch_jmp(VS_SETDATA, (void *)vs_setdata, 5) ||
+        !patch_call(VS_CTOR_SITE, (void *)vs_ctor)) {
         gmv_log("[vbostatic] patch failed (%lu)\n", GetLastError());
         FlushInstructionCache(GetCurrentProcess(), NULL, 0);
         return;

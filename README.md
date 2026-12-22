@@ -76,8 +76,8 @@ game is included either.
 
 > [!NOTE]
 > The game's icon, and a strip of its cover art for the update window, are built into the Windows and Linux release
-> programs. This repository holds no art of the game, so a program built from the source has no icon, and its update
-> window shows a plain pattern instead.
+> programs. Neither is in this repository, so a program built from the source has no icon, and its update window
+> shows a plain pattern instead.
 
 ## System Requirements
 
@@ -112,8 +112,8 @@ emulation, but the port has not been tried there.
 
    | System | File |
    |---|---|
-   | Windows | `GangstarMV-PC-Port-V1.0.2-Windows-x86.zip` |
-   | Linux | `GangstarMV-PC-Port-V1.0.2-Linux-x86.tar.gz` |
+   | Windows | `GangstarMV-PC-Port-V1.0.3-Windows-x86.zip` |
+   | Linux | `GangstarMV-PC-Port-V1.0.3-Linux-x86.tar.gz` |
 
    To check that the download is intact, compare it with `SHA256SUMS.txt` on the same page: on Windows,
    `certutil -hashfile <file> SHA256`; on Linux, `sha256sum -c SHA256SUMS.txt --ignore-missing` in the download
@@ -260,6 +260,7 @@ to do. The graphics options weigh on the graphics card. On a slower PC, in this 
 |---|---|
 | "The game was not found" | The `GangstarMV.app` folder must be next to the program, with `Contents/MacOS/GangstarMV` inside it, or given with `--app` |
 | "...could not load the game: its files do not match what this port expects" | Your copy is a different build of the game. Check its SHA-1 (step 1 above): only that one build works |
+| "The game's data file ... could not be opened" | Your copy of `GangstarMV.app` is incomplete, or its files cannot be read. Copy the whole folder again; `Contents/Resources/_packMac` must be complete |
 | "gmv_patch.bin is missing" | Keep `gmv_patch.bin` in the same folder as the program |
 | Windows: "SDL3.dll was not found" | Keep `SDL3.dll` in the same folder as `GangstarMV.exe` |
 | Windows: "Windows protected your PC" (SmartScreen) or an antivirus warning | The exe is not digitally signed, and a new program with few downloads gets this warning. Click **More info**, then **Run anyway**. The source is all here, so you can build the exe yourself, and `SHA256SUMS.txt` lets you check the download |
@@ -267,6 +268,7 @@ to do. The graphics options weigh on the graphics card. On a slower PC, in this 
 | Linux: `error while loading shared libraries: libSDL3.so.0` | Install the 32-bit SDL3 package, as in step 5 |
 | Linux: `Permission denied` | Run `chmod +x GangstarMV` once |
 | Linux: the intro is skipped | Install `ffmpeg` |
+| Linux: no update is offered, and the log says curl is not installed | Install `curl` |
 | Z Q S D do not move you on an AZERTY keyboard | The keys are kept in `savegame/Gangstar2.preferences`. Delete that file once (the game's own settings in it start over) |
 | The game feels choppy with `ORIGINAL_MAC_EXPERIENCE` | It runs at 30 fps, as the Mac did. Turn the preset off for 60 fps |
 | A black screen, a crash or an error box | Report it (see below) with `cache/GangstarMV.log` |

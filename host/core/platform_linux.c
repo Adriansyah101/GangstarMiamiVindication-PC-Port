@@ -22,6 +22,7 @@
 #include "layout.h"
 #include "log.h"
 #include "platform.h"
+#include "shims.h"
 
 int main(int argc, char **argv)
 {
@@ -164,12 +165,71 @@ void gmv_exit(int code)
 extern bool SDL_ShowSimpleMessageBox(unsigned flags, const char *title, const char *message, void *window)
     __attribute__((weak));
 
+#define ALERT_COLS 76
+
+static void wrap_text(char *s)
+{
+    char *start = s, *space = NULL;
+    for (; *s; s++) {
+        if (*s == '\n') {
+            start = s + 1;
+            space = NULL;
+        } else if (*s == ' ')
+            space = s;
+        if (space && s - start >= ALERT_COLS) {
+            *space = '\n';
+            start = space + 1;
+            space = NULL;
+        }
+    }
+}
+
 void gmv_alert(const char *text, int on_top)
 {
+    char box[2048];
     (void)on_top;
     fprintf(stderr, "%s\n", text);
+    snprintf(box, sizeof box, "%s", text);
+    wrap_text(box);
     if (SDL_ShowSimpleMessageBox)
-        SDL_ShowSimpleMessageBox(0x10u , GMV_GAME_NAME, text, NULL);
+        SDL_ShowSimpleMessageBox(0x10u , GMV_GAME_NAME, box, NULL);
+}
+
+int gmv_tool_start(const char *const *argv, int *fd)
+{
+    int p[2], err;
+    pid_t pid;
+    posix_spawn_file_actions_t fa;
+    *fd = -1;
+    if (pipe2(p, O_CLOEXEC))
+        return -1;
+    if ((err = posix_spawn_file_actions_init(&fa)) != 0) {
+        close(p[0]);
+        close(p[1]);
+        errno = err;
+        return -1;
+    }
+    posix_spawn_file_actions_addopen(&fa, 0, "/dev/null", O_RDONLY, 0);
+    posix_spawn_file_actions_adddup2(&fa, p[1], 1);
+    posix_spawn_file_actions_addopen(&fa, 2, "/dev/null", O_WRONLY, 0);
+    size_t n = 0, k = 0;
+    while (environ[n])
+        n++;
+    char *env[n + 1];
+    for (size_t i = 0; i < n; i++)
+        if (strncmp(environ[i], "LD_LIBRARY_PATH=", 16) && strncmp(environ[i], "LD_PRELOAD=", 11))
+            env[k++] = environ[i];
+    env[k] = NULL;
+    err = posix_spawnp(&pid, argv[0], &fa, NULL, (char *const *)argv, env);
+    posix_spawn_file_actions_destroy(&fa);
+    close(p[1]);
+    if (err) {
+        close(p[0]);
+        errno = err;
+        return -1;
+    }
+    *fd = p[0];
+    return (int)pid;
 }
 
 int gmv_http_get(const char *url, const char *accept, const char *path, int timeout_ms, volatile long *got,
@@ -181,26 +241,12 @@ int gmv_http_get(const char *url, const char *accept, const char *path, int time
     char *argv[] = {"curl", "-sSL", "--proto", "=https", "--proto-redir", "=https", "--connect-timeout", secs,
                     "--speed-limit", "1", "--speed-time", secs, "-A", "GangstarMV-PC-Port", "-H", head, "-w",
                     "%{http_code}", "-o", (char *)path, (char *)url, NULL};
-    posix_spawn_file_actions_t fa;
-    pid_t pid;
-    int status = 0, r, out[2];
-    if (strncmp(url, "https://", 8) || pipe2(out, O_CLOEXEC))
+    int status = 0, r, out;
+    if (strncmp(url, "https://", 8))
         return GMV_HTTP_FAILED;
-    if (posix_spawn_file_actions_init(&fa)) {
-        close(out[0]);
-        close(out[1]);
-        return GMV_HTTP_FAILED;
-    }
-    posix_spawn_file_actions_addopen(&fa, 0, "/dev/null", O_RDONLY, 0);
-    posix_spawn_file_actions_adddup2(&fa, out[1], 1);
-    posix_spawn_file_actions_addopen(&fa, 2, "/dev/null", O_WRONLY, 0);
-    r = posix_spawnp(&pid, "curl", &fa, NULL, argv, environ);
-    posix_spawn_file_actions_destroy(&fa);
-    close(out[1]);
-    if (r) {
-        close(out[0]);
-        return r == ENOENT ? GMV_HTTP_NO_CLIENT : GMV_HTTP_FAILED;
-    }
+    pid_t pid = gmv_tool_start((const char *const *)argv, &out);
+    if (pid < 0)
+        return errno == ENOENT ? GMV_HTTP_NO_CLIENT : GMV_HTTP_FAILED;
     for (;;) {
         pid_t w = waitpid(pid, &status, WNOHANG);
         if (w == pid)
@@ -213,7 +259,7 @@ int gmv_http_get(const char *url, const char *accept, const char *path, int time
             kill(pid, SIGTERM);
             while (waitpid(pid, &status, 0) < 0 && errno == EINTR)
                 ;
-            close(out[0]);
+            close(out);
             unlink(path);
             return GMV_HTTP_CANCELLED;
         }
@@ -222,10 +268,12 @@ int gmv_http_get(const char *url, const char *accept, const char *path, int time
             *got = (long)st.st_size;
         usleep(50000);
     }
-    ssize_t n = read(out[0], code, sizeof code - 1);
-    close(out[0]);
+    ssize_t n = read(out, code, sizeof code - 1);
+    close(out);
     code[n > 0 ? n : 0] = 0;
-    int http = atoi(code);
+    int http = 0;
+    for (const char *c = code; *c >= '0' && *c <= '9'; c++)
+        http = http * 10 + (*c - '0');
     r = status == -1 || !WIFEXITED(status) || WEXITSTATUS(status) || http <= 0 ? GMV_HTTP_FAILED
         : http == 200                                                         ? GMV_HTTP_OK
                                                                                : http;

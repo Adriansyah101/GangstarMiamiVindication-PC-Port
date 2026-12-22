@@ -747,19 +747,18 @@ static void uc_update_hook(uint32_t v, uint32_t dt)
             ((void (*)(uint32_t, int))*(uint32_t *)(uintptr_t)(*(uint32_t *)(uintptr_t)s->ps[k] + 0x48))(s->ps[k], on);
 }
 
-static void *hook_entry6(uint32_t fn, void *repl)
+static void *hook_entry6(uint32_t fn, void *repl, unsigned char **tr)
 {
     static const unsigned char expect[6] = { 0x55, 0x89, 0xe5, 0x53, 0x57, 0x56 };
     if (memcmp((const void *)(uintptr_t)fn, expect, sizeof expect))
         return NULL;
-    unsigned char *tr = VirtualAlloc(NULL, 16, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
-    if (!tr)
+    if (!*tr)
+        *tr = tramp_new(16);
+    if (!*tr)
         return NULL;
-    size_t o = sizeof expect;
-    memcpy(tr, expect, sizeof expect);
-    emit_jmp(tr, &o, fn + sizeof expect);
-    FlushInstructionCache(GetCurrentProcess(), tr, o);
-    return patch_jmp(fn, repl, 6) ? tr : NULL;
+    size_t o = tramp_orig(*tr, fn, sizeof expect);
+    FlushInstructionCache(GetCurrentProcess(), *tr, o);
+    return patch_jmp(fn, repl, 6) ? *tr : NULL;
 }
 
 static void apply_uc_smoke(void)
@@ -772,9 +771,10 @@ static void apply_uc_smoke(void)
             gmv_log("[crusher] vehicle function 0x%06x is not as expected; no exhaust smoke\n", fns[i]);
             return;
         }
-    uc_attach_orig = (uint32_t (*)(uint32_t, uint32_t, uint32_t))hook_entry6(UC_ATTACH, (void *)uc_attach_hook);
-    uc_detach_orig = (void (*)(uint32_t))hook_entry6(UC_DETACH, (void *)uc_detach_hook);
-    uc_update_orig = (void (*)(uint32_t, uint32_t))hook_entry6(UC_UPDATE, (void *)uc_update_hook);
+    static unsigned char *tr[3];
+    uc_attach_orig = (uint32_t (*)(uint32_t, uint32_t, uint32_t))hook_entry6(UC_ATTACH, (void *)uc_attach_hook, &tr[0]);
+    uc_detach_orig = (void (*)(uint32_t))hook_entry6(UC_DETACH, (void *)uc_detach_hook, &tr[1]);
+    uc_update_orig = (void (*)(uint32_t, uint32_t))hook_entry6(UC_UPDATE, (void *)uc_update_hook, &tr[2]);
     gmv_log("[crusher] exhaust smoke hooked (attach %s, detach %s, update %s)\n", uc_attach_orig ? "ok" : "FAILED",
             uc_detach_orig ? "ok" : "FAILED", uc_update_orig ? "ok" : "FAILED");
 }
@@ -790,7 +790,7 @@ static void uc_hooks_in_group(void)
     }
     static unsigned char *tr;
     if (!tr)
-        tr = VirtualAlloc(NULL, 64, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+        tr = tramp_new(64);
     if (!tr)
         return;
     size_t o = 0;
@@ -830,6 +830,8 @@ static void uc_hooks_out(void)
     uc_hooks = 0;
     gmv_log("[crusher] its hooks out: the game's own vehicle code again\n");
 }
+
+int uc_loaded;
 
 void apply_uc_crusher(void)
 {

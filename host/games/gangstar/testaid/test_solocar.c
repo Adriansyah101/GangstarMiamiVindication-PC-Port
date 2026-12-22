@@ -205,11 +205,9 @@ void apply_solo_car(void)
         }
     }
 
-    unsigned char *tr = VirtualAlloc(NULL, 128, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
-    if (!tr) {
-        gmv_log("[gamepatch] VirtualAlloc for solo-car trampoline failed (%lu); skipped\n", GetLastError());
+    unsigned char *tr = tramp_new(128);
+    if (!tr)
         return;
-    }
     /* eax ecx [esp+0xc] 0x5bfdca */
     size_t o = 0;
     tr[o++] = 0x8b; tr[o++] = 0x15;                                  /* mov edx,[accum] */

@@ -67,11 +67,9 @@ void apply_crash58_guard(void)
         return;
     }
 
-    unsigned char *tr = VirtualAlloc(NULL, 128, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
-    if (!tr) {
-        gmv_log("[gamepatch] VirtualAlloc for crash58 trampoline failed (%lu); guard skipped\n", GetLastError());
+    unsigned char *tr = tramp_new(128);
+    if (!tr)
         return;
-    }
 
     /* [esp] [esp+4] [esp+8] [esp+0xc] [esp+0x10] __cdecl */
     size_t o = 0;

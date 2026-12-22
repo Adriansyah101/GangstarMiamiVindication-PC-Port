@@ -7,6 +7,7 @@
 #include "log.h"
 #include "shims.h"
 #include "gangstar.h"
+#include "hook.h"
 
 #ifndef __clang__
 #pragma GCC target("sse2,fpmath=sse")
@@ -482,15 +483,10 @@ void gmv_apply_bbfast(void)
                 BB_FN, h, BB_FN_FNV);
         return;
     }
-    unsigned char *tr = VirtualAlloc(NULL, 4096, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
-    if (!tr) {
-        gmv_log("[bbfast] VirtualAlloc for the trampoline failed (%lu); skipped\n", GetLastError());
+    unsigned char *tr = tramp_new(4096);
+    if (!tr)
         return;
-    }
-    memcpy(tr, (const void *)(uintptr_t)BB_FN, 5);   /* push ebp; mov ebp,esp; push ebx; push edi */
-    tr[5] = 0xe9;
-    int32_t rel = (int32_t)((BB_FN + 5) - (uint32_t)(uintptr_t)(tr + 10));
-    memcpy(tr + 6, &rel, 4);
+    tramp_orig(tr, BB_FN, 5);                       /* push ebp; mov ebp,esp; push ebx; push edi */
     FlushInstructionCache(GetCurrentProcess(), tr, 4096);
     g_orig = (void (*)(void *))(void *)tr;
 
@@ -499,12 +495,12 @@ void gmv_apply_bbfast(void)
         if (gmv_env_on(v)) {
             g_fwd_map = (bb_mapfn)(uintptr_t)code_call_target(BB_SITE_MAP);
             g_fwd_sin = (bb_mathfn)(uintptr_t)code_call_target(BB_SITE_SIN);
-            g_verify = code_call(BB_SITE_MAP, (void *)bbv_map) && code_call(BB_SITE_SIN, (void *)bbv_sin);
+            g_verify = patch_call(BB_SITE_MAP, (void *)bbv_map) && patch_call(BB_SITE_SIN, (void *)bbv_sin);
             if (!g_verify)
                 gmv_log("[bbfast] BB_VERIFY: write at the original's calls failed (%lu)\n", GetLastError());
         }
     }
-    if (!code_jmp(BB_FN, (void *)bb_entry)) {
+    if (!patch_jmp(BB_FN, (void *)bb_entry, 5)) {
         gmv_log("[bbfast] write at 0x%06x failed (%lu)\n", BB_FN, GetLastError());
         FlushInstructionCache(GetCurrentProcess(), NULL, 0);
         return;

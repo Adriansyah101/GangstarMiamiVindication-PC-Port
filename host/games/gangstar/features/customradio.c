@@ -509,7 +509,7 @@ static int cr_play_file(const char *path)
     snprintf(rate, sizeof rate, "%ld", (long)cr_rate);
     const char *args[] = {"ffmpeg", "-nostdin", "-v", "error", "-i", path, "-map", "0:a:0", "-vn", "-f", "s16le",
                           "-ac", "2", "-ar", rate, "pipe:1", NULL};
-    int fd, pid = gmv_ff_start(args, &fd);
+    int fd, pid = gmv_tool_start(args, &fd);
     if (pid < 0) {
         gmv_log("[radio] custom station: ffmpeg did not start (%s); next song\n", strerror(errno));
         return 0;

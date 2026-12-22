@@ -16,7 +16,12 @@
 #define PH_ASSIGN    0x005edde0u
 #define PH_MGR       0x00a064a0u     /* 0x15e4fa */
 #define PH_MGR_GUARD 0x00a066d8u
-int g_ph_on, g_ph_ok;
+static int g_ph_on, g_ph_ok;
+
+void pad_hints_out(void)
+{
+    g_ph_ok = 0;
+}
 
 int ph_set(int on)
 {

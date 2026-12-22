@@ -98,55 +98,65 @@ static FT_Face g_face[2];
 static FT_Error (*ft_size)(FT_Face, FT_UInt, FT_UInt);
 static FT_Error (*ft_load)(FT_Face, FT_ULong, FT_Int32);
 
-static void font_path(int bold, char *path, size_t n)
+static void font_paths(char (*path)[1024])
 {
     void *fc = dlopen("libfontconfig.so.1", RTLD_NOW | RTLD_LOCAL);
     if (fc) {
         void *(*init)(void) = (void *(*)(void))dlsym(fc, "FcInitLoadConfigAndFonts");
+        void (*done)(void *) = (void (*)(void *))dlsym(fc, "FcConfigDestroy");
         void *(*parse)(const char *) = (void *(*)(const char *))dlsym(fc, "FcNameParse");
         int (*subst)(void *, void *, int) = (int (*)(void *, void *, int))dlsym(fc, "FcConfigSubstitute");
         void (*dflt)(void *) = (void (*)(void *))dlsym(fc, "FcDefaultSubstitute");
         void *(*match)(void *, void *, int *) = (void *(*)(void *, void *, int *))dlsym(fc, "FcFontMatch");
         int (*get)(void *, const char *, int, char **) = (int (*)(void *, const char *, int, char **))dlsym(fc, "FcPatternGetString");
         void (*destroy)(void *) = (void (*)(void *))dlsym(fc, "FcPatternDestroy");
-        void *cfg = init && parse && subst && dflt && match && get && destroy ? init() : NULL;
-        void *pat = cfg ? parse(bold ? "Arial:bold" : "Arial") : NULL;
-        if (pat) {
+        void *cfg = init && done && parse && subst && dflt && match && get && destroy ? init() : NULL;
+        for (int bold = 0; cfg && bold < 2; bold++) {
+            void *pat = parse(bold ? "Arial:bold" : "Arial");
+            if (!pat)
+                continue;
             int res;
             char *file = NULL;
             subst(cfg, pat, 0);
             dflt(pat);
             void *m = match(cfg, pat, &res);
             if (m && !get(m, "file", 0, &file) && file)
-                snprintf(path, n, "%s", file);
+                snprintf(path[bold], sizeof path[bold], "%s", file);
             if (m)
                 destroy(m);
             destroy(pat);
         }
+        if (cfg)
+            done(cfg);
+        dlclose(fc);
     }
-    static const char *const known[2][4] = {
+    static const char *const known[2][5] = {
         {"/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
          "/usr/share/fonts/liberation-sans/LiberationSans-Regular.ttf",
-         "/usr/share/fonts/TTF/LiberationSans-Regular.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"},
+         "/usr/share/fonts/liberation/LiberationSans-Regular.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+         "/usr/share/fonts/TTF/DejaVuSans.ttf"},
         {"/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
-         "/usr/share/fonts/liberation-sans/LiberationSans-Bold.ttf", "/usr/share/fonts/TTF/LiberationSans-Bold.ttf",
-         "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"},
+         "/usr/share/fonts/liberation-sans/LiberationSans-Bold.ttf", "/usr/share/fonts/liberation/LiberationSans-Bold.ttf",
+         "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf"},
     };
-    for (size_t i = 0; !path[0] && i < 4; i++)
-        if (!access(known[bold][i], R_OK))
-            snprintf(path, n, "%s", known[bold][i]);
+    for (int bold = 0; bold < 2; bold++)
+        for (size_t i = 0; !path[bold][0] && i < sizeof known[bold] / sizeof *known[bold]; i++)
+            if (!access(known[bold][i], R_OK))
+                snprintf(path[bold], sizeof path[bold], "%s", known[bold][i]);
 }
 
 static FT_Face text_face(int bold)
 {
-    static int tried[2];
+    static int tried[2], looked;
+    static char paths[2][1024];
     static FT_Library lib;
     static void *ft;
     if (tried[bold])
         return g_face[bold];
     tried[bold] = 1;
-    char path[1024] = "";
-    font_path(bold, path, sizeof path);
+    if (!looked++)
+        font_paths(paths);
+    const char *path = paths[bold];
     if (!ft && (ft = dlopen("libfreetype.so.6", RTLD_NOW | RTLD_LOCAL))) {
         FT_Error (*ft_init)(FT_Library *) = (FT_Error (*)(FT_Library *))dlsym(ft, "FT_Init_FreeType");
         ft_size = (FT_Error (*)(FT_Face, FT_UInt, FT_UInt))dlsym(ft, "FT_Set_Pixel_Sizes");

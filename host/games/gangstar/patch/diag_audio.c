@@ -11,7 +11,6 @@
 
 /* +0x54 +0x38 0x4000 +0xdc 0x5c2dc0 */
 #define VC_FUNC 0x005c2dc0u     /* 0x6846c8 vtbl[0x60] */
-#define VC_CONT 0x005c2dc6u
 
 __attribute__((cdecl, force_align_arg_pointer))
 static void gmv_engvol_log(void *voice)
@@ -73,11 +72,9 @@ void apply_engvol_trace(void)
         gmv_log("[gamepatch] fn 0x%08x not the expected bytes; engvol trace skipped\n", VC_FUNC);
         return;
     }
-    unsigned char *tr = VirtualAlloc(NULL, 128, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
-    if (!tr) {
-        gmv_log("[gamepatch] VirtualAlloc for engvol trampoline failed (%lu); skipped\n", GetLastError());
+    unsigned char *tr = tramp_new(128);
+    if (!tr)
         return;
-    }
     /* [esp]=retaddr [esp+4]=voice __cdecl */
     size_t o = 0;
     tr[o++] = 0x8b; tr[o++] = 0x44; tr[o++] = 0x24; tr[o++] = 0x04;  /* mov eax,[esp+4] */
@@ -86,13 +83,7 @@ void apply_engvol_trace(void)
     { uint32_t fnp = (uint32_t)(uintptr_t)&gmv_engvol_log; memcpy(tr + o, &fnp, 4); o += 4; }
     tr[o++] = 0xff; tr[o++] = 0xd0;                                 /* call eax */
     tr[o++] = 0x83; tr[o++] = 0xc4; tr[o++] = 0x04;                 /* add esp,4 */
-    tr[o++] = 0x55;                                                 /* push ebp */
-    tr[o++] = 0x89; tr[o++] = 0xe5;                                 /* mov ebp,esp */
-    tr[o++] = 0x83; tr[o++] = 0xec; tr[o++] = 0x38;                 /* sub esp,0x38 */
-    emit_jmp_abs(tr, &o, VC_CONT);
-    FlushInstructionCache(GetCurrentProcess(), tr, o);
-
-    if (!patch_jmp(VC_FUNC, tr, 6)) {
+    if (!tramp_install(VC_FUNC, tr, o, sizeof expect)) {
         gmv_log("[gamepatch] write at 0x%08x failed (%lu); engvol trace skipped\n", VC_FUNC, GetLastError());
         return;
     }
@@ -103,7 +94,6 @@ void apply_engvol_trace(void)
 
 /* 0x5b1980 +0x134/+0x138 +0x5c/+0x60 +0x94/+0x98 0x2c */
 #define ENGSRC_FUNC 0x005b1980u
-#define ENGSRC_CONT 0x005b1986u
 
 __attribute__((cdecl, force_align_arg_pointer))
 static void gmv_engsrc_log(void *src, uint32_t dtbits)
@@ -163,11 +153,9 @@ void apply_engsrc_trace(void)
         gmv_log("[gamepatch] fn 0x%08x not the expected bytes; engsrc trace skipped\n", ENGSRC_FUNC);
         return;
     }
-    unsigned char *tr = VirtualAlloc(NULL, 128, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
-    if (!tr) {
-        gmv_log("[gamepatch] VirtualAlloc for engsrc trampoline failed (%lu); skipped\n", GetLastError());
+    unsigned char *tr = tramp_new(128);
+    if (!tr)
         return;
-    }
     /* [esp]=ret [esp+4] [esp+8]=dt __cdecl */
     size_t o = 0;
     tr[o++] = 0xff; tr[o++] = 0x74; tr[o++] = 0x24; tr[o++] = 0x08;  /* push dword [esp+8] */
@@ -176,15 +164,7 @@ void apply_engsrc_trace(void)
     { uint32_t fnp = (uint32_t)(uintptr_t)&gmv_engsrc_log; memcpy(tr + o, &fnp, 4); o += 4; }
     tr[o++] = 0xff; tr[o++] = 0xd0;                                 /* call eax */
     tr[o++] = 0x83; tr[o++] = 0xc4; tr[o++] = 0x08;                 /* add esp,8 */
-    tr[o++] = 0x55;                                                 /* push ebp */
-    tr[o++] = 0x89; tr[o++] = 0xe5;                                 /* mov ebp,esp */
-    tr[o++] = 0x57;                                                 /* push edi */
-    tr[o++] = 0x56;                                                 /* push esi */
-    tr[o++] = 0x53;                                                 /* push ebx */
-    emit_jmp_abs(tr, &o, ENGSRC_CONT);
-    FlushInstructionCache(GetCurrentProcess(), tr, o);
-
-    if (!patch_jmp(ENGSRC_FUNC, tr, 6)) {
+    if (!tramp_install(ENGSRC_FUNC, tr, o, sizeof expect)) {
         gmv_log("[gamepatch] write at 0x%08x failed (%lu); engsrc trace skipped\n", ENGSRC_FUNC, GetLastError());
         return;
     }
@@ -214,22 +194,16 @@ static void install_dtor_hook(uint32_t addr, uint32_t which)
         gmv_log("[gamepatch] dtor 0x%08x not the expected bytes; engdtor hook skipped\n", addr);
         return;
     }
-    unsigned char *tr = VirtualAlloc(NULL, 128, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
-    if (!tr) return;
+    unsigned char *tr = tramp_new(128);
+    if (!tr)
+        return;
     size_t o = 0;
     tr[o++] = 0x68; { memcpy(tr + o, &which, 4); o += 4; }
     tr[o++] = 0xff; tr[o++] = 0x74; tr[o++] = 0x24; tr[o++] = 0x08; /* push dword [esp+8] */
     tr[o++] = 0xb8; { uint32_t fnp = (uint32_t)(uintptr_t)&gmv_engdtor_log; memcpy(tr + o, &fnp, 4); o += 4; }
     tr[o++] = 0xff; tr[o++] = 0xd0;                                 /* call eax */
     tr[o++] = 0x83; tr[o++] = 0xc4; tr[o++] = 0x08;                 /* add esp,8 */
-    tr[o++] = 0x55;                                                 /* push ebp */
-    tr[o++] = 0x89; tr[o++] = 0xe5;                                 /* mov ebp,esp */
-    tr[o++] = 0x53;                                                 /* push ebx */
-    tr[o++] = 0x83; tr[o++] = 0xec; tr[o++] = 0x14;                 /* sub esp,0x14 */
-    emit_jmp_abs(tr, &o, addr + 7);
-    FlushInstructionCache(GetCurrentProcess(), tr, o);
-
-    if (!patch_jmp(addr, tr, 7)) {
+    if (!tramp_install(addr, tr, o, sizeof expect)) {
         gmv_log("[gamepatch] write at 0x%08x failed (%lu); engdtor hook skipped\n", addr, GetLastError());
         return;
     }

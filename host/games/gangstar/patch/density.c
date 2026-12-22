@@ -116,18 +116,6 @@ static void gmv_spawn_centres(uint32_t arg)
     pd_set_band(s);
 }
 
-int sf_hooked;
-__attribute__((cdecl, force_align_arg_pointer, noinline))
-int gmv_spawn_make(uint32_t sp, uint32_t loc)
-{
-    if (sf_hooked)
-        sf_before_make();
-    int r = ((int (*)(uint32_t, uint32_t))(uintptr_t)PD_MAKE_FN)(sp, loc);
-    if (sf_hooked)
-        sf_after_make();
-    return r;
-}
-
 #define PD_BUILD_SITE 0x001ad591u   /* call 0x0819e8 */
 #define PD_BUILD_FN   0x000819e8u
 #define PD_NEW_FN     0x000220d4u
@@ -383,7 +371,8 @@ void pd_ws_report(uint32_t ch, uint32_t vt_was)
 }
 #endif
 
-int pd_world_gen, pd_trim_gen;
+int pd_world_gen;
+static int pd_trim_gen;
 static int pd_tick_n = -1;
 
 void gmv_pool_tick(void)
@@ -453,6 +442,12 @@ static int pd_move_pool(void)
 }
 
 int pd_centres_on;
+
+void density_out(void)
+{
+    pd_on = pd_centres_on = pd_pool_on = pd_racing = 0;
+    pd_trim_gen = pd_world_gen;
+}
 
 __attribute__((cdecl, force_align_arg_pointer))
 int gmv_can_spawn(uint32_t sp)

@@ -92,7 +92,12 @@ static unsigned char *mr_tod_page;
 static uint32_t mr_wm_vt[2 + MR_WM_SLOTS];
 static uint32_t mr_cat_vt[2 + OM_CAT_SLOTS], *mr_cat_prev;
 static float mr_cat_home[2];
-uint32_t mr_unlock_prev;
+static uint32_t mr_unlock_prev;
+
+void mission_replay_out(void)
+{
+    mr_unlock_prev = 0;
+}
 #if GMV_DEV
 #define MR_ML_UNLOCK ((uint32_t)(uintptr_t)gmv_ml_unlock)
 #else
@@ -268,7 +273,7 @@ static int mr_ht_hook(uint32_t va, const unsigned char *pro, size_t len, int whi
 {
     if (len < 5 || len > 8 || memcmp((const void *)(uintptr_t)va, pro, len))
         return 0;
-    unsigned char *st = VirtualAlloc(NULL, 64, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+    unsigned char *st = tramp_new(64);
     if (!st)
         return 0;
     size_t o = 0;
@@ -279,11 +284,7 @@ static int mr_ht_hook(uint32_t va, const unsigned char *pro, size_t len, int whi
     st[o++] = 0xb8; memcpy(st + o, &a, 4); o += 4;                      /* mov eax,fn */
     st[o++] = 0xff; st[o++] = 0xd0;                                     /* call eax */
     st[o++] = 0x83; st[o++] = 0xc4; st[o++] = 0x0c;                     /* add esp,12 */
-    memcpy(st + o, pro, len);
-    o += len;
-    emit_jmp(st, &o, va + (uint32_t)len);
-    FlushInstructionCache(GetCurrentProcess(), st, o);
-    return patch_jmp(va, st, len);
+    return tramp_install(va, st, o, len);
 }
 
 static void mr_ht_start(void)

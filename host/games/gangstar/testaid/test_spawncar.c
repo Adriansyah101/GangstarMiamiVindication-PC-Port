@@ -9,7 +9,6 @@
 #include "gangstar.h"
 #include "patch.h"
 
-#if GMV_DEV
 /* 0x220d4 0x44 vt+0x68 */
 static int g_sc_type = -2;
 static char g_sc_name[32];
@@ -85,6 +84,3 @@ void gmv_test_spawn_car_tick(void)
     gmv_log("[spawncar] a %s (type %d) at %.0f %.0f %.0f, navmesh %u/%u: %08x; the player in it %d\n", g_sc_name, type,
             s.pos[0], s.pos[1], s.pos[2], s.cell, s.tri, car, ms_rd(c + 0x558) == car);
 }
-#else
-void gmv_test_spawn_car_tick(void) {}
-#endif

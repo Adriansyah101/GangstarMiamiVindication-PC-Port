@@ -15,7 +15,12 @@ static const uint32_t km_fn[4]   = { 0x0011dcd6u, 0x0011db86u, 0x0011d9c6u, 0x00
 #define KM_WALK     0.32f            /* 0x69554 */
 #define KM_TURN     7.85f
 #define KM_PI       3.14159265f
-volatile int g_km_on, g_km_ok;
+static volatile int g_km_on, g_km_ok;
+
+void key_move_out(void)
+{
+    g_km_ok = 0;
+}
 
 int km_set(int on)
 {

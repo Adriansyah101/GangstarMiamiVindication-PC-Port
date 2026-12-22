@@ -24,7 +24,7 @@
 #define CS_HOLD_MS    100.0f
 #define CS_HIST       64
 
-int g_cam_sync;
+static int g_cam_sync;
 #if GMV_DEV
 static int g_cam_trace;
 #else
@@ -241,7 +241,7 @@ static int cam_entry_hook(uint32_t va, void *fn, int ch, int nargs, int ret_arg)
     static const unsigned char pro[6] = { 0x55, 0x89, 0xe5, 0x53, 0x57, 0x56 };
     if (memcmp((const void *)(uintptr_t)va, pro, sizeof pro))
         return 0;
-    unsigned char *st = VirtualAlloc(NULL, 64, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+    unsigned char *st = tramp_new(64);
     if (!st)
         return 0;
     size_t o = 0;
@@ -261,11 +261,7 @@ static int cam_entry_hook(uint32_t va, void *fn, int ch, int nargs, int ret_arg)
         st[o++] = 0x89; st[o++] = 0x44; st[o++] = 0x24;                 /* mov [esp+4k],eax */
         st[o++] = (unsigned char)(4 * ret_arg);
     }
-    memcpy(st + o, pro, sizeof pro);
-    o += sizeof pro;
-    emit_jmp(st, &o, va + sizeof pro);
-    FlushInstructionCache(GetCurrentProcess(), st, o);
-    return patch_jmp(va, st, 6);
+    return tramp_install(va, st, o, sizeof pro);
 }
 
 /* 0x5f1308 PIC */
@@ -280,7 +276,12 @@ static int cam_sync_aim(uint32_t site, uint32_t pic, float *gate)
     return patch_bytes(site + 3, (const unsigned char *)&disp, 4);
 }
 
-int cs_mgr_hooked, cs_installed;
+static int cs_mgr_hooked, cs_installed;
+
+void cam_sync_out(void)
+{
+    cs_mgr_hooked = cs_installed = g_cam_sync = 0;
+}
 
 static void cam_sync_in(double ms)
 {

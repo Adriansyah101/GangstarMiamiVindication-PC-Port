@@ -3,13 +3,8 @@
 
 #include "compat.h"
 #include <stdint.h>
+#include "hook.h"
 
-#define PATCH_UNDO_MAX 160
-typedef struct {
-    int n;
-    struct { uint32_t va; unsigned n; unsigned char was[16]; } e[PATCH_UNDO_MAX];
-} patch_undo;
-extern patch_undo *patch_undo_now;
 extern patch_undo mac_undo;
 #if GMV_DEV
 #define MA_SITES 256
@@ -17,12 +12,6 @@ typedef struct { uint32_t va; unsigned n; unsigned char was[16]; } ma_site_t;
 extern ma_site_t ma_site[MA_SITES];
 extern int ma_sites;
 #endif
-int patch_bytes(uint32_t va, const unsigned char *buf, size_t n);
-void patch_undo_all(patch_undo *u);
-void emit_jmp(unsigned char *tr, size_t *o, uint32_t dst);
-void emit_jmp_abs(unsigned char *tr, size_t *o, uint32_t dst);
-int patch_jmp(uint32_t site, const void *to, size_t len);
-int patch_call(uint32_t site, const void *to);
 
 #if GMV_DEV
 void apply_bakershare_log(void);
@@ -34,6 +23,7 @@ void apply_carsnd_trace(void);
 void apply_veh_trace(void);
 
 void apply_crash58_guard(void);
+void apply_data_file_guard(void);
 
 int stoplock_set(int on);
 void apply_stoplock_fix(void);
@@ -70,31 +60,26 @@ void apply_frametick_probe(void);
 void apply_fade_trace(void);
 void apply_cine_trace(void);
 
-extern int g_phys_on;
-extern int kick_tried, grip_tried;
-extern int phys_installed;
 void physics_sync_set(double ms);
+void physics_sync_out(void);
 void apply_physics_sync(void);
 
-extern int g_cam_sync;
-extern int cs_mgr_hooked, cs_installed;
 void cam_sync_set(double ms);
+void cam_sync_out(void);
 void apply_cam_follow(void);
 
 #define WS_MAC_MS     33.333
 extern double g_ws_tick;
 extern double g_ws_qpf;
-extern int g_ws_on, g_as_on;
+extern int g_as_on;
 double ws_now_ms(void);
-extern int ws_installed;
 void walk_sync_set(double ms);
+void walk_sync_out(void);
 void apply_walk_sync(void);
 
-extern int as_installed;
 void ai_sync_set(double ms);
+void ai_sync_out(void);
 void apply_ai_sync(void);
-
-void apply_solo_car(void);
 
 #define RADIO_PICK_FN   0x0005f3e8u
 #define RADIO_TUNE_FN   0x0006000cu
@@ -113,7 +98,6 @@ int radio_logo_set(int on);
 void apply_radio_logo_fix(void);
 
 #define CR_GAME_STATIONS 5
-extern int g_cr_hooked, g_cr_on;
 extern int g_cr_row_want, g_cr_row;
 #define CR_VISIBLE     0x002fdf80u
 #define CR_TITLE0      (-1397)
@@ -125,6 +109,7 @@ void cr_mac_switch(int mac);
 void cr_logo_hide_tick(void);
 void cr_file_wants(void);
 void apply_custom_radio(void);
+void custom_radio_out(void);
 
 void apply_short_warning(void);
 
@@ -149,20 +134,20 @@ void gmv_cs_arrow_hide(void *app);
 __attribute__((cdecl, force_align_arg_pointer))
 void gmv_cs_cursor(void *cursor, int on);
 
-extern volatile int g_tk_on, g_tk_ok, g_tk_press, g_tk_answer;
 int tk_set(int on);
 void apply_tutorial_keys(void);
+void tutorial_keys_out(void);
 int cs_set(int on);
 void apply_cutscene_keys(void);
+void cutscene_keys_out(void);
 
 #define PL_AIM        0x100
 #define PL_BTNS       16
 enum { PL_FOOT, PL_CAR, PL_FLY, PL_SNIPER, PL_KINDS };
 extern const int pl_map[PL_KINDS][PL_BTNS];
-extern volatile int g_pl_on, g_pl_ok, g_pl_aim_btn;
+extern volatile int g_pl_on;
 __attribute__((noinline, force_align_arg_pointer, optimize("no-optimize-sibling-calls")))
 uint32_t pl_call1(uint32_t fn, uint32_t a);
-extern int g_pl_cam_hooked;
 #define PL_MOTO_VT  0x00656228u
 int pl_set(int on);
 #define PL_LABEL_FN    0x0008f426u
@@ -172,27 +157,28 @@ uint32_t pl_call2(uint32_t fn, uint32_t a, uint32_t b);
 __attribute__((noinline, force_align_arg_pointer, optimize("no-optimize-sibling-calls")))
 uint32_t pl_call3(uint32_t fn, uint32_t a, uint32_t b, uint32_t c);
 void apply_pad_layout(void);
+void pad_layout_out(void);
 
 int pm_set(int on);
 int pointer_shown(void);
 void apply_pad_menu(void);
 
-extern int g_ph_on, g_ph_ok;
 int ph_set(int on);
 void apply_pad_hints(void);
+void pad_hints_out(void);
 
-extern volatile int g_km_on, g_km_ok;
 int km_set(int on);
 void apply_key_move(void);
+void key_move_out(void);
 
 #define SSF_MAIN_PP   0x00689ea4u
 #define SSF_CTRL_PP   0x00689ea8u    /* *0x63e010 */
 #define SSF_PLAYER_VT 0x00655de8u
-extern volatile int g_ssf_on, g_ssf_ok;
 int ssf_set(int on);
 __attribute__((cdecl, force_align_arg_pointer))
 uint32_t gmv_ssf_write(uint32_t save, uint32_t path);
 void apply_switch_save_fix(void);
+void switch_save_fix_out(void);
 void apply_mission_save_fix(void);
 
 int si_set(int on);
@@ -238,6 +224,7 @@ int tables_live(void);
 int bloom_clock_on(void);
 void sm_mode_set(int mode);
 int sun_moon_set(int mode);
+void sun_moon_out(void);
 
 void ds_show_all(void);
 int ds_tree_has(int t, uint32_t node, int add);
@@ -266,10 +253,9 @@ int dd_set(double s);
 void apply_draw_distance(void);
 int dd_cells_aim(void);
 
-extern float sky_k;
 extern int g_fog_all, g_sky_draw, g_cp_draw;
-extern int fog_sky_wrapped;
 void apply_fog(void);
+void fog_out(void);
 void apply_checkpoint_glow(void);
 void apply_sky_horizon(void);
 
@@ -293,8 +279,6 @@ extern double pd_user[3];
 extern int pd_on, pd_racing;
 int pd_write(void);
 extern int sf_hooked;
-__attribute__((cdecl, force_align_arg_pointer, noinline))
-int gmv_spawn_make(uint32_t sp, uint32_t loc);
 #define PD_POOL_OLD   0x00689180u
 #define PD_POOL_N     2048
 extern uint32_t pd_pool[PD_POOL_N];
@@ -310,18 +294,17 @@ void pd_unmove_pool(void);
 void pd_ws_left(uint32_t ch);
 void pd_ws_report(uint32_t ch, uint32_t vt_was);
 #endif
-extern int pd_world_gen, pd_trim_gen;
+extern int pd_world_gen;
 extern int pd_centres_on;
 __attribute__((cdecl, force_align_arg_pointer))
 int gmv_can_spawn(uint32_t sp);
 void apply_spawn_hook(void);
+void density_out(void);
 
-extern int sf_n, sf_live, sf_depth, sf_lost;
 extern int sf_menu;
-void sf_before_make(void);
-void sf_after_make(void);
 int spawn_fade_set(int on);
 void apply_spawn_fade(void);
+void spawn_fade_out(void);
 extern int mac_features_on, mac_out_pending, uc_loaded;
 
 extern patch_undo pd_undo;
@@ -434,7 +417,6 @@ void apply_options_tab(void);
 #define MR_FADE_NONE   (-999)
 #define MR_OBJS        64
 #define MR_VARS        18
-extern uint32_t mr_unlock_prev;
 enum { MR_IDLE, MR_ARMED, MR_STARTING, MR_UNDER_WAY, MR_ENDING };
 typedef struct {
     int phase, id, at, opener, last_stop, passed, failed, held, n;
@@ -462,6 +444,7 @@ __attribute__((cdecl, force_align_arg_pointer))
 int gmv_mr_save(void *save, void *path);
 void mr_save_hooks(void);
 void apply_mission_replay(void);
+void mission_replay_out(void);
 int om_set_replay(const char *key, double v);
 int mr_busy(void);
 int tod_on(void);
@@ -475,9 +458,10 @@ int om_set_tod_start(const char *key, double v);
 __attribute__((cdecl, force_align_arg_pointer))
 void gmv_ml_unlock(uint32_t c);
 void apply_menu_loop(void);
-#endif
-#if !(GMV_DEV)
-void apply_menu_loop(void);
+void apply_solo_car(void);
+#else
+#define apply_menu_loop() ((void)0)
+#define apply_solo_car() ((void)0)
 #endif
 
 extern int uc_hooks;

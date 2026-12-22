@@ -23,6 +23,11 @@ const uint32_t sm_track_sites[] = { 0x00143520u, 0x00143552u };
 static unsigned char *g_sm_failed;
 int g_sm_on;
 int g_sm_hooked;
+
+void sun_moon_out(void)
+{
+    g_sm_hooked = 0;
+}
 int g_tod_ms = -1;
 float g_sun_dir[3];
 float g_moon_dir[3];

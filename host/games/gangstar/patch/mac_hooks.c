@@ -56,8 +56,8 @@ void mac_hooks_out(void)
         if (pd_pool_on)
             pd_unmove_pool();
         patch_undo_all(&pd_undo);
-        pd_on = pd_centres_on = pd_pool_on = pd_racing = sf_hooked = sf_live = sf_n = 0;
-        pd_trim_gen = pd_world_gen;
+        density_out();
+        spawn_fade_out();
         gmv_log("[gamepatch] density and SPAWN_FADE hooks out, the spawn pool back in its 256 slots (%d of our "
                 "copies still in the city)\n", pd_extra_n);
     }

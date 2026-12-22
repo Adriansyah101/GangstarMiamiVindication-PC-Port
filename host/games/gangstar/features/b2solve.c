@@ -6,6 +6,7 @@
 #include "log.h"
 #include "shims.h"
 #include "gangstar.h"
+#include "hook.h"
 
 #define BS_CALLSITE  0x001c36abu   /* call 0x1c1a60 */
 #define BS_SOLVE     0x001c1a60u
@@ -396,12 +397,6 @@ void gmv_b2solve_report(double seconds)
 }
 #endif
 
-static void bs_rel(unsigned char *at, uint32_t from_end, uint32_t to)
-{
-    int32_t rel = (int32_t)(to - from_end);
-    memcpy(at, &rel, 4);
-}
-
 static const struct bs_hook {
     uint32_t fn;
     const char *pro;
@@ -433,18 +428,12 @@ void gmv_apply_b2solve(void)
         gmv_log("[b2solve] b2World::Solve or the body functions are not as expected; skipped\n");
         return;
     }
-    unsigned char *tr = VirtualAlloc(NULL, 4096, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
-    if (!tr) {
-        gmv_log("[b2solve] VirtualAlloc for the trampolines failed (%lu); skipped\n", GetLastError());
+    unsigned char *tr = tramp_new(4096);
+    if (!tr)
         return;
-    }
     for (int i = 0; i < BS_NHOOK; i++) {
-        unsigned char *t = tr + i * 16;
-        memcpy(t, g_hooks[i].pro, g_hooks[i].len);
-        t[g_hooks[i].len] = 0xe9;
-        bs_rel(t + g_hooks[i].len + 1, (uint32_t)(uintptr_t)(t + g_hooks[i].len + 5),
-               g_hooks[i].fn + g_hooks[i].len);
-        *g_hooks[i].orig = t;
+        tramp_orig(tr + i * 16, g_hooks[i].fn, g_hooks[i].len);
+        *g_hooks[i].orig = tr + i * 16;
     }
     FlushInstructionCache(GetCurrentProcess(), tr, 4096);
     if (GMV_DEV) {
@@ -452,13 +441,13 @@ void gmv_apply_b2solve(void)
         g_verify = gmv_env_on(v);
     }
     for (int i = 0; i < BS_NHOOK; i++) {
-        if (!code_jmp(g_hooks[i].fn, g_hooks[i].to)) {
+        if (!patch_jmp(g_hooks[i].fn, g_hooks[i].to, 5)) {
             gmv_log("[b2solve] write at 0x%06x failed (%lu)\n", g_hooks[i].fn, GetLastError());
             FlushInstructionCache(GetCurrentProcess(), NULL, 0);
             return;
         }
     }
-    if (!code_call(BS_CALLSITE, (void *)bs_solve)) {
+    if (!patch_call(BS_CALLSITE, (void *)bs_solve)) {
         gmv_log("[b2solve] write at 0x%06x failed (%lu)\n", BS_CALLSITE, GetLastError());
         FlushInstructionCache(GetCurrentProcess(), NULL, 0);
         return;

@@ -17,6 +17,31 @@ describes every part of the port in more detail.
 [Menus and cutscenes](#menus-and-cutscenes) • [Music and add-ons](#music-and-add-ons) •
 [Display, sound and start-up](#display-sound-and-start-up) • [Log and privacy](#log-and-privacy) • [Builds](#builds)
 
+## V1.0.3
+
+V1.0.3 fixes the sound of grenades, molotovs and rockets, and makes missing game files, message boxes and updates
+clearer on Linux, also when started from Steam.
+
+### Fixes
+
+- **Grenades, molotovs and rockets** (`SPAWN_FADE`): the blast plays once, at its own volume. While `SPAWN_FADE`
+  faded the used-up projectile out, the game set the blast off again on every tick for a second, so the same sound
+  piled up until it clipped, and its damage and flash repeated too. This was a fault of the port on Windows and Linux.
+- **Crash during start-up with an incomplete copy of the game:** when a data file in `Contents/Resources/_packMac` is
+  missing or cannot be read, a message now names the file and the reason. The game does not check, and
+  crashed there. This applies to both the Windows and the Linux program.
+- **Updates when started from Steam on Linux:** `curl` and `ffmpeg` now start without the `LD_LIBRARY_PATH` and
+  `LD_PRELOAD` that Steam sets, so they load the system's own libraries. With another `libcurl` on that path, the
+  update check failed with "no answer from GitHub".
+- **Message boxes on Linux:** long messages wrap instead of running off the screen.
+- **Older Linux systems:** the Linux program runs with glibc 2.35 or newer, as the README says. V1.0.2 needed 2.38
+  because of one call in its update check.
+
+### Improvements
+
+- **Fonts on Linux:** the update window and the gamepad pictures also find the Liberation and DejaVu fonts in Arch
+  Linux's font folders, when fontconfig is not there.
+
 ## V1.0.2
 
 V1.0.2 adds an updater: at each start the port asks GitHub whether a newer release is out, and offers it on the main

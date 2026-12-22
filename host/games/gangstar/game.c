@@ -133,6 +133,7 @@ void gmv_game_tick(void)
     gmv_menu_loop_tick();
     gmv_test_spawn_car_tick();
     gmv_test_chase_tick();
+    gmv_test_throw_tick();
     esc_release_tick();
     gmv_update_ui_tick();
 #if GMV_DEV

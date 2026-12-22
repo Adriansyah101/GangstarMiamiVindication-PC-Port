@@ -25,7 +25,12 @@ static const uint32_t tk_dlg_vt[3][2] = {
     { 0x00659a48u, 0x00172324u }, { 0x00659a88u, 0x0017243au }, { 0x00659ac8u, 0x0017da90u },
 };
 
-volatile int g_tk_on, g_tk_ok, g_tk_press, g_tk_answer;
+static volatile int g_tk_on, g_tk_ok, g_tk_press, g_tk_answer;
+
+void tutorial_keys_out(void)
+{
+    g_tk_ok = 0;
+}
 
 static unsigned char *tk_dialog(int *one)
 {

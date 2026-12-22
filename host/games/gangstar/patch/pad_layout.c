@@ -27,7 +27,8 @@ const int pl_map[PL_KINDS][PL_BTNS] = {
 };
 
 typedef void (*pl_fn)(void *, int *, void *);
-volatile int g_pl_on, g_pl_ok, g_pl_aim_btn = -1;
+volatile int g_pl_on;
+static volatile int g_pl_ok, g_pl_aim_btn = -1;
 
 /* SSE esp 0x19d72 -> 0x599d2f */
 __attribute__((noinline, force_align_arg_pointer, optimize("no-optimize-sibling-calls")))
@@ -168,7 +169,12 @@ static void pl_stick(int kind, unsigned char *h, int *ev)
 #define PL_CAM_UPDATE  0x00044640u
 #define PL_CAM_MGR     0x0004547eu
 #define PL_CAM_K       0x005f476cu
-int g_pl_cam_hooked;
+static int g_pl_cam_hooked;
+
+void pad_layout_out(void)
+{
+    g_pl_ok = g_pl_cam_hooked = 0;
+}
 static volatile float g_rs_x, g_rs_y;
 static volatile int g_rs_on;
 static LARGE_INTEGER g_rs_t, g_rs_freq;
